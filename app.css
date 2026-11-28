@@ -978,3 +978,75 @@ body { font-size: 15px; letter-spacing: -.01em; }
   font-weight: 700;
 }
 .bill-tools .bill-toggle:hover { background: #335642; }
+
+.ledger-head,
+.ledger-row {
+  grid-template-columns: minmax(0,1fr) 125px 130px 130px;
+  gap: 16px;
+}
+.ledger-row {
+  min-height: 76px;
+  padding: 11px 0;
+  border-color: #34383a;
+}
+.ledger-operation {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 40px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 11px;
+}
+.ledger-operation .transaction-main strong { color: #e7eeea; }
+.ledger-operation .transaction-main span { color: #a7b1ac; }
+.ledger-row .transaction-tools { display: flex; opacity: 1; }
+.ledger-row .transaction-amount { justify-self: start; color: #e5ece8; }
+.ledger-row .transaction-amount.income { color: #8be0ad; }
+.ledger-row .transaction-amount.saving { color: #c1b6ff; }
+.ledger-type, .ledger-date { color: #adb7b2; }
+
+.button-icon[data-edit-goal],
+.button-icon[data-edit-category],
+.button-icon[data-edit-transaction],
+.button-icon[data-edit-bill] {
+  color: #a7e6bd;
+  background: #294536;
+  border-color: #416b52;
+}
+.button-icon[data-edit-goal] svg,
+.button-icon[data-edit-category] svg,
+.button-icon[data-edit-transaction] svg,
+.button-icon[data-edit-bill] svg { color: #a7e6bd; }
+.button-icon[data-delete-goal],
+.button-icon[data-delete-category],
+.button-icon[data-delete-transaction],
+.button-icon[data-delete-bill] {
+  color: #ffaaa3;
+  background: #492d2d;
+  border-color: #774744;
+}
+.button-icon[data-delete-goal] svg,
+.button-icon[data-delete-category] svg,
+.button-icon[data-delete-transaction] svg,
+.button-icon[data-delete-bill] svg { color: #ffaaa3; }
+.button-icon[data-edit-goal]:hover,
+.button-icon[data-edit-category]:hover,
+.button-icon[data-edit-transaction]:hover,
+.button-icon[data-edit-bill]:hover { background: #356448; border-color: #69b986; }
+.button-icon[data-delete-goal]:hover,
+.button-icon[data-delete-category]:hover,
+.button-icon[data-delete-transaction]:hover,
+.button-icon[data-delete-bill]:hover { background: #683b39; border-color: #c16b62; }
+
+@media (max-width: 680px) {
+  .ledger-head { display: none; }
+  .ledger-row {
+    grid-template-columns: minmax(0,1fr) auto auto;
+    gap: 7px 10px;
+    padding: 12px 0;
+  }
+  .ledger-operation { grid-column: 1 / -1; grid-row: 1; }
+  .ledger-row .ledger-date { grid-column: 1; grid-row: 2; padding-inline-start: 50px; font-size: 11px; }
+  .ledger-row .ledger-type { grid-column: 2; grid-row: 2; font-size: 11px; }
+  .ledger-row .transaction-amount { grid-column: 3; grid-row: 2; font-size: 12px; }
+  .ledger-row .transaction-tools .button-icon { width: 30px; height: 30px; min-height: 30px; }
+}

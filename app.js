@@ -58,8 +58,8 @@
   ];
 
   const fmt = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
-  const fmtDate = new Intl.DateTimeFormat('ar-SA-u-nu-latn', { day: 'numeric', month: 'short' });
-  const fmtMonth = new Intl.DateTimeFormat('ar-SA-u-nu-latn', { month: 'long', year: 'numeric' });
+  const fmtDate = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'short' });
+  const fmtMonth = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { month: 'long', year: 'numeric' });
   const now = new Date();
   const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const uid = () => (globalThis.crypto?.randomUUID?.() || `wf-${Date.now()}-${Math.random().toString(16).slice(2)}`);
@@ -389,6 +389,18 @@
     return `<div class="transaction-row" style="--row-tone:${esc(tone)};--row-bg:${esc(bg)}"><span class="transaction-icon">${icon(glyph)}</span><div class="transaction-main"><strong>${esc(item.title)}</strong><span>${esc(label)}${goal ? ` · ${esc(goal)}` : ''}${tools ? '' : ` · ${formatDate(item.date)}`}</span></div><span class="transaction-amount ${kind}" dir="ltr">${sign}${money(item.amount)}</span>${toolsHtml}</div>`;
   }
 
+  function ledgerRowMarkup(item) {
+    const kind = item.type === 'income' ? 'income' : item.type === 'saving' ? 'saving' : 'expense';
+    const category = kind === 'expense'
+      ? state.categories.find((entry) => entry.id === item.category)?.name || 'مصروف'
+      : kind === 'saving'
+        ? state.goals.find((goal) => goal.id === item.goalId)?.name || 'ادخار عام'
+        : item.category || 'دخل';
+    const glyph = kind === 'income' ? 'arrowDown' : kind === 'saving' ? 'target' : state.categories.find((entry) => entry.id === item.category)?.icon || 'bag';
+    const sign = kind === 'income' ? '+' : '−';
+    return `<div class="ledger-row"><div class="ledger-operation"><span class="transaction-icon">${icon(glyph)}</span><div class="transaction-main"><strong>${esc(item.title)}</strong><span>${esc(category)}</span></div><div class="transaction-tools"><button class="button-icon" data-edit-transaction="${esc(item.id)}" aria-label="تعديل ${esc(item.title)}" title="تعديل">${icon('edit')}</button><button class="button-icon" data-delete-transaction="${esc(item.id)}" aria-label="حذف ${esc(item.title)}" title="حذف">${icon('trash')}</button></div></div><span class="ledger-date" dir="ltr">${formatDate(item.date)}</span><span class="ledger-type">${kind === 'income' ? 'دخل' : kind === 'saving' ? 'تحويل للادخار' : 'مصروف'}</span><span class="transaction-amount ${kind}" dir="ltr">${sign}${money(item.amount)}</span></div>`;
+  }
+
   function billMarkup(bill, withTools = true) {
     const paid = billPaid(bill);
     const type = bill.type || billTypeFromIcon(bill.icon);
@@ -462,7 +474,7 @@
     return `<section class="section-strip"><span>صافي الحركة المسجلة خلال الشهر</span><strong dir="ltr">${sum < 0 ? '−' : '+'}${money(Math.abs(sum))}</strong></section>
       <section class="panel"><div class="panel-head"><div><h2>كل العمليات</h2><p>${rawMoney(all.length)} عملية في ${esc(monthName())}</p></div><button class="button button-ghost button-small" data-action="export-csv">${icon('download')} تنزيل كشف</button></div>
         <div class="filters"><div class="search-field">${icon('search')}<input id="ledgerSearch" type="search" placeholder="ابحث عن عملية" value="${esc(ledgerSearch)}" aria-label="ابحث في العمليات"></div>${buttons.map(([id, label]) => `<button class="filter-pill ${ledgerFilter === id ? 'active' : ''}" data-filter="${id}">${label}</button>`).join('')}</div>
-        ${filtered.length ? `<div class="ledger-head"><span>العملية</span><span>التاريخ</span><span>النوع</span><span></span></div><div>${filtered.map((item) => `<div class="ledger-row">${transactionMarkup(item, true)}<span class="ledger-date" dir="ltr">${formatDate(item.date)}</span><span class="ledger-type">${item.type === 'income' ? 'دخل' : item.type === 'saving' ? 'تحويل للادخار' : 'مصروف'}</span></div>`).join('')}</div>` : emptyState(ledgerSearch ? 'ما لقينا نتيجة' : 'ما فيه عمليات بهذا النوع', ledgerSearch ? 'جرّب كلمة ثانية أو امسح البحث.' : 'أضف عملية أو غيّر نوع العرض.', 'receipt', ledgerSearch ? '' : 'add-transaction', 'إضافة عملية')}
+        ${filtered.length ? `<div class="ledger-head"><span>العملية</span><span>التاريخ</span><span>النوع</span><span>المبلغ</span></div><div>${filtered.map(ledgerRowMarkup).join('')}</div>` : emptyState(ledgerSearch ? 'ما لقينا نتيجة' : 'ما فيه عمليات بهذا النوع', ledgerSearch ? 'جرّب كلمة ثانية أو امسح البحث.' : 'أضف عملية أو غيّر نوع العرض.', 'receipt', ledgerSearch ? '' : 'add-transaction', 'إضافة عملية')}
       </section>`;
   }
 
