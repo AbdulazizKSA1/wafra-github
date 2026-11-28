@@ -2,6 +2,8 @@
   'use strict';
 
   const STORAGE_KEY = 'wafra-budget-v1';
+  const PROFILE_STORAGE_KEY = 'wafra-profile-name-v1';
+  const MAX_PROFILE_NAME_LENGTH = 40;
   const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   const COLORS = ['#62a58b', '#78b9cf', '#efab77', '#a49bdd', '#e48e7d', '#7daa60'];
   const PERSONAS = {
@@ -65,6 +67,11 @@
   const uid = () => (globalThis.crypto?.randomUUID?.() || `wf-${Date.now()}-${Math.random().toString(16).slice(2)}`);
   const icon = (name, cls = '') => `<svg class="${cls}" aria-hidden="true" viewBox="0 0 24 24">${ICONS[name] || ICONS.spark}</svg>`;
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+  const normalizeProfileName = (value) => [...String(value ?? '').trim()].slice(0, MAX_PROFILE_NAME_LENGTH).join('');
+  function loadProfileName() {
+    try { return localStorage.getItem(PROFILE_STORAGE_KEY); }
+    catch { return null; }
+  }
   const money = (value) => `${fmt.format(Number(value) || 0)} <small>ر.س</small>`;
   const rawMoney = (value) => fmt.format(Number(value) || 0);
   const monthName = (month = currentMonth) => {
@@ -178,6 +185,8 @@
   }
 
   let state = safeLoad();
+  const savedProfileName = loadProfileName();
+  let profileName = normalizeProfileName(savedProfileName);
   let currentView = 'overview';
   let ledgerFilter = 'all';
   let ledgerSearch = '';
@@ -189,6 +198,19 @@
   function saveState() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
     catch { showToast('تعذر الحفظ على هذا الجهاز، جرّب مساحة تخزين متاحة.'); }
+  }
+
+  function editProfileName(firstVisit = false) {
+    const promptText = firstVisit
+      ? 'وش الاسم اللي تحب يظهر لك؟ يُحفظ الاسم على هذا الجهاز فقط، وليس حسابًا أو مزامنة. تقدر تتخطى الآن.'
+      : 'اكتب الاسم اللي تحب يظهر لك. اتركه فارغًا لاستخدام التحية العامة.';
+    const enteredName = window.prompt(promptText, profileName);
+    if (enteredName === null && !firstVisit) return;
+    profileName = enteredName === null ? '' : normalizeProfileName(enteredName);
+    try { localStorage.setItem(PROFILE_STORAGE_KEY, profileName); }
+    catch { showToast('تعذر حفظ الاسم على هذا الجهاز.'); }
+    render();
+    if (profileName && !firstVisit) showToast('تم تحديث الاسم الظاهر.');
   }
 
   function monthTransactions() {
@@ -237,11 +259,14 @@
   function pageHeader() {
     const [title, subtitle] = pageCopy[currentView];
     const sample = state.demo ? `<span class="sample-note">${icon('sparkle')} أرقام تجريبية</span>` : '';
-    return `<div class="page-header"><div><p class="eyebrow">مساحة أهدأ لفلوسك</p><h1>${title}</h1><p class="page-subtitle">${subtitle}</p></div><div class="header-actions">${sample}<span class="month-pill">${icon('calendar')} ${esc(monthName())}</span><button class="button button-primary" data-action="add-transaction">${icon('plus')} إضافة عملية</button></div></div>`;
+    const heading = currentView === 'overview' ? `أهلًا ${profileName ? esc(profileName) : 'بك'}` : title;
+    return `<div class="page-header"><div><p class="eyebrow">مساحة أهدأ لفلوسك</p><h1>${heading}</h1><p class="page-subtitle">${subtitle}</p></div><div class="header-actions">${sample}<span class="month-pill">${icon('calendar')} ${esc(monthName())}</span><button class="button button-primary" data-action="add-transaction">${icon('plus')} إضافة عملية</button></div></div>`;
   }
 
   function render() {
     document.getElementById('todayLabel').textContent = `خطة ${monthName()}`;
+    document.querySelector('.profile-chip .profile-name').textContent = profileName || 'مساحتي';
+    document.querySelector('.profile-chip .avatar').textContent = profileName ? [...profileName][0] : 'م';
     const main = document.getElementById('mainContent');
     const renderers = { overview: renderOverview, budget: renderBudget, transactions: renderTransactions, analysis: renderAnalysis, bills: renderBills, goals: renderGoals, settings: renderSettings };
     main.innerHTML = `${pageHeader()}${(renderers[currentView] || renderOverview)()}`;
@@ -1292,6 +1317,7 @@
     const close = event.target.closest('[data-close-modal]');
     if (close) { closeModal(); return; }
     const action = event.target.closest('[data-action]')?.dataset.action;
+    if (action === 'edit-profile') { editProfileName(); return; }
     if (action === 'add-transaction') { openTransactionModal(); return; }
     if (action === 'upload-statement') { document.getElementById('statementFile')?.click(); return; }
     if (action === 'analyze-statement') { analyzeMappedStatement(); return; }
@@ -1408,4 +1434,5 @@
 
   hydrateIcons();
   render();
+  if (savedProfileName === null) editProfileName(true);
 })();
