@@ -362,10 +362,15 @@
       const x = left + gap * index + gap * .25;
       const y = 125 - h;
       const width = Math.min(29, gap * .5);
-      return `<g><title>${rawMoney(item.amount)} ر.س، ${item.day}</title><rect class="chart-bar ${index === values.length - 1 ? 'active' : ''}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${width.toFixed(1)}" height="${h.toFixed(1)}" rx="5"/><text x="${(x + width / 2).toFixed(1)}" y="151" text-anchor="middle">${item.day}</text></g>`;
+      const date = formatDate(dateKey(item.day, state.month));
+      const label = `${date} · ${rawMoney(item.amount)} ر.س`;
+      const tooltipWidth = Math.max(88, label.length * 6 + 16);
+      const tooltipX = Math.max(2, Math.min(chartWidth - tooltipWidth - 2, x + width / 2 - tooltipWidth / 2));
+      const tooltipY = Math.max(2, y - 28);
+      return `<g class="chart-bar-group" tabindex="0" role="img" aria-label="مصروفات ${esc(date)}: ${rawMoney(item.amount)} ريال سعودي"><title>${label}</title><rect class="chart-bar ${index === values.length - 1 ? 'active' : ''}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${width.toFixed(1)}" height="${h.toFixed(1)}" rx="5"/><g class="chart-tooltip" aria-hidden="true"><rect x="${tooltipX.toFixed(1)}" y="${tooltipY.toFixed(1)}" width="${tooltipWidth.toFixed(1)}" height="24" rx="5"/><text x="${(tooltipX + tooltipWidth / 2).toFixed(1)}" y="${(tooltipY + 16).toFixed(1)}" text-anchor="middle">${esc(label)}</text></g><text x="${(x + width / 2).toFixed(1)}" y="151" text-anchor="middle">${item.day}</text></g>`;
     }).join('');
     const expenseTotal = values.reduce((sum, item) => sum + item.amount, 0);
-    return `<div class="chart-summary"><strong>${rawMoney(expenseTotal)} ر.س</strong><span>خلال ${values.length} أيام</span></div><svg class="chart-bars" viewBox="0 0 520 163" preserveAspectRatio="none" role="img" aria-label="مخطط المصروفات خلال الأيام الأخيرة"><line class="chart-gridline" x1="0" x2="520" y1="34" y2="34"/><line class="chart-gridline" x1="0" x2="520" y1="69" y2="69"/><line class="chart-gridline" x1="0" x2="520" y1="104" y2="104"/>${bars}</svg><div class="chart-legend"><span class="legend-dot"></span><span>المصروفات اليومية</span><span>•</span><span>الأرقام بالأيام</span></div>`;
+    return `<div class="chart-summary"><strong>${rawMoney(expenseTotal)} ر.س</strong><span>خلال ${values.length} أيام</span></div><svg class="chart-bars" viewBox="0 0 520 163" preserveAspectRatio="none" role="group" aria-label="مخطط المصروفات خلال الأيام الأخيرة"><line class="chart-gridline" x1="0" x2="520" y1="34" y2="34"/><line class="chart-gridline" x1="0" x2="520" y1="69" y2="69"/><line class="chart-gridline" x1="0" x2="520" y1="104" y2="104"/>${bars}</svg><div class="chart-legend"><span class="legend-dot"></span><span>المصروفات اليومية</span><span>•</span><span>الأرقام بالأيام</span></div>`;
   }
 
   function categoryRow(category) {

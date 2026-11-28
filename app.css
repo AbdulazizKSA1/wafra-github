@@ -162,8 +162,12 @@ h1, h2, h3, p { margin-top: 0; }
 .chart-gridline { stroke: #edf1ee; stroke-width: 1; stroke-dasharray: 3 4; }
 .chart-bar { fill: #a9d9c4; rx: 5; transition: fill .2s ease; }
 .chart-bar.active { fill: #297f6e; }
-.chart-bar:hover { fill: #227565; }
-.chart-tooltip { fill: #284d44; }
+.chart-bar-group { cursor: pointer; outline: none; }
+.chart-bar-group:hover .chart-bar, .chart-bar-group:focus .chart-bar, .chart-bar-group:active .chart-bar { fill: #227565; }
+.chart-tooltip { opacity: 0; pointer-events: none; transition: opacity .15s ease; }
+.chart-tooltip rect { fill: #284d44; }
+.chart-tooltip text { fill: #fff; font-size: 10px; font-weight: 700; }
+.chart-bar-group:hover .chart-tooltip, .chart-bar-group:focus .chart-tooltip, .chart-bar-group:active .chart-tooltip { opacity: 1; }
 .category-list { display: grid; gap: 15px; }
 .category-row { display: grid; gap: 7px; }
 .category-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
