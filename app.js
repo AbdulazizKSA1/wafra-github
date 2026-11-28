@@ -52,11 +52,11 @@
   };
 
   const DEFAULT_CATEGORIES = [
-    { id: 'food', name: 'مقاضي وأكل', limit: 1200, color: COLORS[0], icon: 'bag' },
-    { id: 'transport', name: 'مواصلات', limit: 400, color: COLORS[1], icon: 'car' },
-    { id: 'study', name: 'الدراسة', limit: 400, color: COLORS[2], icon: 'book' },
-    { id: 'personal', name: 'شخصي', limit: 550, color: COLORS[3], icon: 'heart' },
-    { id: 'fun', name: 'طلعات وترفيه', limit: 300, color: COLORS[4], icon: 'coffee' }
+    { id: 'food', name: 'مقاضي وأكل', color: COLORS[0], icon: 'bag' },
+    { id: 'transport', name: 'مواصلات', color: COLORS[1], icon: 'car' },
+    { id: 'study', name: 'الدراسة', color: COLORS[2], icon: 'book' },
+    { id: 'personal', name: 'شخصي', color: COLORS[3], icon: 'heart' },
+    { id: 'fun', name: 'طلعات وترفيه', color: COLORS[4], icon: 'coffee' }
   ];
 
   const fmt = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
@@ -88,47 +88,6 @@
     return fmtDate.format(parseDate(value));
   };
 
-  function makeDemoState() {
-    const at = (day) => dateKey(day);
-    const expense = (title, amount, category, day) => ({ id: uid(), title, amount, type: 'expense', category, date: at(day) });
-    const transactions = [
-      { id: uid(), title: 'مكافأة الجامعة', amount: 4500, type: 'income', category: 'مكافأة شهرية', date: at(1) },
-      { id: uid(), title: 'عمل جزئي', amount: 1000, type: 'income', category: 'دخل إضافي', date: at(6) },
-      expense('مقاضي الأسبوع', 130, 'food', 5),
-      expense('قهوة ومخبوزات', 120, 'personal', 7),
-      { id: uid(), title: 'صندوق الطوارئ', amount: 400, type: 'saving', category: 'ادخار', goalId: 'emergency', date: at(8) },
-      expense('دفاتر وأدوات', 100, 'study', 10),
-      expense('مقاضي البيت', 240, 'food', 12),
-      expense('غداء مع الأصدقاء', 160, 'fun', 14),
-      { id: uid(), title: 'تجهيزات الجامعة', amount: 200, type: 'saving', category: 'ادخار', goalId: 'university', date: at(15) },
-      expense('مشوار بالسيارة', 75, 'transport', 18),
-      expense('مستلزمات شخصية', 95, 'personal', Math.min(28, new Date().getDate())),
-      expense('مقاضي الأسبوع', 243, 'food', 23),
-      expense('مراجع دراسية', 260, 'study', 24),
-      expense('حافلة ومشاوير', 32, 'transport', 26),
-      expense('مقاضي خفيفة', 185, 'food', 27)
-    ];
-    return {
-      demo: true,
-      month: currentMonth,
-      profile: 'student',
-      plannedIncome: 5500,
-      savingsTarget: 600,
-      categories: DEFAULT_CATEGORIES.map((item) => ({ ...item })),
-      bills: [
-        { id: 'rent', name: 'السكن', amount: 1100, dueDay: 1, paidMonths: [currentMonth], icon: 'homeBill' },
-        { id: 'internet', name: 'إنترنت المنزل', amount: 200, dueDay: 8, paidMonths: [currentMonth], icon: 'wifi' },
-        { id: 'phone', name: 'فاتورة الجوال', amount: 100, dueDay: 30, paidMonths: [], icon: 'phone' },
-        { id: 'subscription', name: 'اشتراك شهري', amount: 50, dueDay: 30, paidMonths: [], icon: 'calendar' }
-      ],
-      goals: [
-        { id: 'emergency', name: 'صندوق الطوارئ', target: 4000, baseSaved: 1400, icon: 'wallet2', color: COLORS[0] },
-        { id: 'university', name: 'تجهيزات الدراسة', target: 1200, baseSaved: 200, icon: 'book', color: COLORS[2] }
-      ],
-      transactions
-    };
-  }
-
   function billTypeFromIcon(glyph) {
     return ({ homeBill: 'سكن', wifi: 'إنترنت', phone: 'جوال', gift: 'تحويل شهري', calendar: 'اشتراك' })[glyph] || 'التزام آخر';
   }
@@ -144,7 +103,6 @@
 
   function makeEmptyState(previous = {}) {
     return {
-      demo: false,
       month: currentMonth,
       profile: previous.profile || 'student',
       plannedIncome: 0,
@@ -159,28 +117,35 @@
   function safeLoad() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return makeDemoState();
+      if (!raw) return makeEmptyState();
       const parsed = JSON.parse(raw);
-      if (!parsed || !Array.isArray(parsed.transactions) || !Array.isArray(parsed.categories)) return makeDemoState();
+      if (!parsed || !Array.isArray(parsed.transactions) || !Array.isArray(parsed.categories)) return makeEmptyState();
+      if (parsed.demo === true) {
+        const cleanState = makeEmptyState(parsed);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanState));
+        return cleanState;
+      }
+      const { demo: _demo, ...storedState } = parsed;
       return {
-        ...makeDemoState(),
-        ...parsed,
+        ...makeEmptyState(),
+        ...storedState,
         month: currentMonth,
-        categories: parsed.categories.map((category, index) => ({
+        categories: storedState.categories.map((category, index) => ({
           ...DEFAULT_CATEGORIES.find((item) => item.id === category.id),
           ...category,
+          limit: Number(category.limit || 0),
           color: category.color || COLORS[index % COLORS.length]
         })),
-        bills: Array.isArray(parsed.bills) ? parsed.bills.map((bill) => ({
+        bills: Array.isArray(storedState.bills) ? storedState.bills.map((bill) => ({
           ...bill,
           type: bill.type || billTypeFromIcon(bill.icon),
-          paidMonths: Array.isArray(bill.paidMonths) ? bill.paidMonths : (bill.paid && parsed.month ? [parsed.month] : [])
+          paidMonths: Array.isArray(bill.paidMonths) ? bill.paidMonths : (bill.paid && storedState.month ? [storedState.month] : [])
         })) : [],
-        goals: Array.isArray(parsed.goals) ? parsed.goals : [],
-        transactions: parsed.transactions
+        goals: Array.isArray(storedState.goals) ? storedState.goals : [],
+        transactions: storedState.transactions
       };
     } catch {
-      return makeDemoState();
+      return makeEmptyState();
     }
   }
 
@@ -200,17 +165,9 @@
     catch { showToast('تعذر الحفظ على هذا الجهاز، جرّب مساحة تخزين متاحة.'); }
   }
 
-  function editProfileName(firstVisit = false) {
-    const promptText = firstVisit
-      ? 'وش الاسم اللي تحب يظهر لك؟ يُحفظ الاسم على هذا الجهاز فقط، وليس حسابًا أو مزامنة. تقدر تتخطى الآن.'
-      : 'اكتب الاسم اللي تحب يظهر لك. اتركه فارغًا لاستخدام التحية العامة.';
-    const enteredName = window.prompt(promptText, profileName);
-    if (enteredName === null && !firstVisit) return;
-    profileName = enteredName === null ? '' : normalizeProfileName(enteredName);
-    try { localStorage.setItem(PROFILE_STORAGE_KEY, profileName); }
-    catch { showToast('تعذر حفظ الاسم على هذا الجهاز.'); }
-    render();
-    if (profileName && !firstVisit) showToast('تم تحديث الاسم الظاهر.');
+  function editProfileName() {
+    const body = `<form data-form="profile"><div class="form-field full"><label class="control-label" for="profileNameInput">الاسم الذي تحب أن يظهر</label><input class="text-control" id="profileNameInput" name="name" maxlength="${MAX_PROFILE_NAME_LENGTH}" value="${esc(profileName)}" placeholder="اكتب اسمك أو لقبك"><span class="hint-text">اختياري، ويُحفظ على هذا الجهاز فقط. اتركه فارغًا لإزالة الاسم.</span></div><div class="form-actions"><button class="button button-primary" type="submit">حفظ الاسم</button><button class="button button-ghost" type="button" data-close-modal>إلغاء</button></div></form>`;
+    openModal(modalFrame(profileName ? 'تعديل الاسم الظاهر' : 'إضافة اسمك', 'ستظهر لك تحية باسمك في لوحة التحكم.', body));
   }
 
   function monthTransactions() {
@@ -258,15 +215,17 @@
 
   function pageHeader() {
     const [title, subtitle] = pageCopy[currentView];
-    const sample = state.demo ? `<span class="sample-note">${icon('sparkle')} أرقام تجريبية</span>` : '';
     const heading = currentView === 'overview' ? `أهلًا ${profileName ? esc(profileName) : 'بك'}` : title;
-    return `<div class="page-header"><div><p class="eyebrow">مساحة أهدأ لفلوسك</p><h1>${heading}</h1><p class="page-subtitle">${subtitle}</p></div><div class="header-actions">${sample}<span class="month-pill">${icon('calendar')} ${esc(monthName())}</span><button class="button button-primary" data-action="add-transaction">${icon('plus')} إضافة عملية</button></div></div>`;
+    const profileAction = currentView === 'overview'
+      ? `<div class="profile-prompt"><span>${icon('lock')}${profileName ? 'اسمك محفوظ على هذا الجهاز فقط.' : 'أضف اسمك لتظهر لك تحية شخصية. اسمك يبقى على هذا الجهاز فقط.'}</span><button class="button button-soft button-small" data-action="edit-profile">${profileName ? 'تعديل الاسم' : 'أضف اسمك'}</button></div>`
+      : '';
+    return `<div class="page-header"><div><p class="eyebrow">مساحة أهدأ لفلوسك</p><h1>${heading}</h1><p class="page-subtitle">${subtitle}</p>${profileAction}</div><div class="header-actions"><span class="month-pill">${icon('calendar')} ${esc(monthName())}</span><button class="button button-primary" data-action="add-transaction">${icon('plus')} إضافة عملية</button></div></div>`;
   }
 
   function render() {
     document.getElementById('todayLabel').textContent = `خطة ${monthName()}`;
-    document.querySelector('.profile-chip .profile-name').textContent = profileName || 'مساحتي';
-    document.querySelector('.profile-chip .avatar').textContent = profileName ? [...profileName][0] : 'م';
+    document.querySelector('.profile-chip .profile-name').textContent = profileName || 'أضف اسمك';
+    document.querySelector('.profile-chip .avatar').textContent = profileName ? [...profileName][0] : 'و';
     const main = document.getElementById('mainContent');
     const renderers = { overview: renderOverview, budget: renderBudget, transactions: renderTransactions, analysis: renderAnalysis, bills: renderBills, goals: renderGoals, settings: renderSettings };
     main.innerHTML = `${pageHeader()}${(renderers[currentView] || renderOverview)()}`;
@@ -602,7 +561,7 @@
       ${warning}${bankPanel}
       <section class="analysis-section-head"><div><p class="eyebrow">${esc(monthName())}</p><h2>ملخص ميزانيتك</h2><p>مبني على العمليات والالتزامات التي أضفتها في وِفرة.</p></div><button class="panel-action" data-action="add-transaction">${icon('plus')} سجّل عملية</button></section>
       ${noData ? `<div class="small-callout analysis-empty"><span>${icon('spark')}</span><div><strong>أضف بياناتك عشان يبدأ التحليل</strong><p>سجّل دخلك ومصروفاتك والتزاماتك، أو ارفع كشف الحساب أعلاه. لن نخمن أرقامًا غير موجودة.</p></div></div>` : `<section class="analysis-stat-grid">${analysisStat('الدخل المحسوب', s.income, s.actualIncome >= s.income ? 'من الدخل المسجل' : `مخطط ${rawMoney(s.income)} ر.س · مسجل ${rawMoney(s.actualIncome)} ر.س`)}${analysisStat('المصروفات', s.expenses, `${monthTransactions().filter((item)=>item.type==='expense').length} عمليات مصروف`)}${analysisStat('الالتزامات', s.bills, `${state.bills.length} بنود شهرية`)}${analysisStat('الادخار', s.savings, `${savingPercent.toFixed(1)}% من الدخل`)}${analysisStat('المتاح بعد المسجل', s.remaining, 'بعد المصروفات والالتزامات والادخار')}</section>`}
-      <section class="content-grid analysis-content-grid"><div class="panel"><div class="panel-head"><div><h2>اقتراحات تناسبك</h2><p>كل اقتراح مرتبط مباشرة بأرقام خطتك.</p></div><span class="sample-note">${esc(PERSONAS[state.profile]?.label || PERSONAS.student.label)}</span></div><div class="insight-list">${monthlyInsights().join('')}</div></div>
+      <section class="content-grid analysis-content-grid"><div class="panel"><div class="panel-head"><div><h2>اقتراحات تناسبك</h2><p>كل اقتراح مرتبط مباشرة بأرقام خطتك.</p></div><span class="persona-label">${esc(PERSONAS[state.profile]?.label || PERSONAS.student.label)}</span></div><div class="insight-list">${monthlyInsights().join('')}</div></div>
       <div class="stack"><article class="panel"><div class="panel-head"><div><h2>نقاط مفيدة هذا الشهر</h2><p>مؤشرات عملية تساعدك تقرر أين تركّز.</p></div><span class="stat-icon tone-green">${icon('spark')}</span></div><div class="formula-list"><div><strong>أعلى تصنيف صرف</strong><p>${(() => { const top = state.categories.map((category) => ({ name: category.name, spent: categorySpent(category.id) })).sort((a, b) => b.spent - a.spent)[0]; return top && top.spent ? `${esc(top.name)} هو أعلى تصنيف مسجل حاليًا.` : 'لا توجد مصروفات مسجلة تصنفها هذه المؤشرات بعد.'; })()}</p></div><div><strong>الادخار المتحقق</strong><p>${savingPercent > 0 ? `حققت ${savingPercent.toFixed(1)}% من دخلك كادخار هذا الشهر.` : 'لم تسجل ادخارًا هذا الشهر؛ ابدأ بمبلغ صغير يمكنك الالتزام به.'}</p></div><div><strong>المتاح بعد الالتزامات</strong><p>${s.remaining >= 0 ? `تبقى لك ${money(s.remaining)} بعد المصروفات والادخار والالتزامات.` : `الخصومات والالتزامات تجاوزت دخلك بـ ${money(Math.abs(s.remaining))}.`}</p></div></div></article><article class="privacy-banner"><span>${icon('shield')}</span><div><strong>ملف كشف الحساب يبقى على جهازك</strong><p>ما نخزن الملف الخام. تصنيفات الكشف اقتراحية وقد لا تكون دقيقة 100%.</p></div></article></div></section>`;
   }
 
@@ -1090,9 +1049,8 @@
     showToast(`حللنا ${rawMoney(bankAnalysis.transactions.length)} عملية من الكشف.`);
   }
 
-  function importStatementToLedger(replaceDemo = false) {
+  function importStatementToLedger() {
     if (!bankAnalysis) return;
-    if (state.demo && replaceDemo) state = makeEmptyState(state);
     const candidates = bankAnalysis.transactions.filter((item) => item.date.startsWith(state.month));
     const signatures = new Set(state.transactions.map((item) => `${item.date}|${item.type}|${Number(item.amount).toFixed(2)}|${item.title.toLowerCase().trim()}`));
     let added = 0;
@@ -1103,7 +1061,7 @@
       state.transactions.push({ id: uid(), title: item.title, amount: item.amount, type: item.type, category: item.type === 'expense' ? item.category : item.category || 'دخل', date: item.date, source: 'bank_statement' });
       added += 1;
     });
-    state.demo = false; saveState();
+    saveState();
     bankAnalysis.imported = true; bankAnalysis.importedCount = added;
     render();
     showToast(added ? `أضفنا ${rawMoney(added)} عملية لسجلك.` : 'ما فيه عمليات جديدة لهذا الشهر؛ قد تكون مضافة من قبل.');
@@ -1250,7 +1208,20 @@
   function handleSubmit(form) {
     const values = new FormData(form);
     const number = (name) => Math.max(0, Number(values.get(name) || 0));
-    if (form.dataset.form === 'transaction') {
+    if (form.dataset.form === 'profile') {
+      const nextName = normalizeProfileName(values.get('name'));
+      try {
+        if (nextName) localStorage.setItem(PROFILE_STORAGE_KEY, nextName);
+        else localStorage.removeItem(PROFILE_STORAGE_KEY);
+      } catch {
+        showToast('تعذر حفظ الاسم على هذا الجهاز.');
+        return;
+      }
+      profileName = nextName;
+      closeModal();
+      render();
+      showToast(profileName ? 'تم حفظ الاسم الظاهر.' : 'تمت إزالة الاسم الظاهر.');
+    } else if (form.dataset.form === 'transaction') {
       const id = values.get('id');
       const type = values.get('type');
       const prior = id ? state.transactions.find((item) => item.id === id) : null;
@@ -1265,13 +1236,11 @@
       if (type === 'saving') transaction.goalId = transaction.category || null;
       if (prior) Object.assign(prior, transaction);
       else state.transactions.push(transaction);
-      state.demo = false;
       saveState(); closeModal(); render(); showToast(prior ? 'تم تحديث العملية.' : 'تم حفظ العملية.');
     } else if (form.dataset.form === 'plan') {
       state.plannedIncome = number('plannedIncome');
       state.savingsTarget = number('savingsTarget');
       state.categories.forEach((category) => { category.limit = number(`limit-${category.id}`); });
-      state.demo = false;
       saveState(); closeModal(); render(); showToast('تم تحديث خطة الشهر.');
     } else if (form.dataset.form === 'bill') {
       const id = String(values.get('id') || '');
@@ -1283,14 +1252,12 @@
       };
       const existingIndex = state.bills.findIndex((item) => item.id === id);
       if (existingIndex >= 0) state.bills[existingIndex] = bill; else state.bills.push(bill);
-      state.demo = false;
       saveState(); closeModal(); render(); showToast(id ? 'تم تحديث الالتزام.' : 'تمت إضافة الالتزام.');
     } else if (form.dataset.form === 'goal') {
       const id = String(values.get('id') || '');
       const goal = { id: id || uid(), name: String(values.get('name') || '').trim(), target: number('goalTarget'), baseSaved: number('baseSaved'), icon: 'target', color: id ? (state.goals.find((item) => item.id === id)?.color || COLORS[state.goals.length % COLORS.length]) : COLORS[state.goals.length % COLORS.length] };
       const index = state.goals.findIndex((item) => item.id === id);
       if (index >= 0) state.goals[index] = goal; else state.goals.push(goal);
-      state.demo = false;
       saveState(); closeModal(); render(); showToast(id ? 'تم تحديث هدف الادخار.' : 'تم إنشاء هدفك الجديد.');
     } else if (form.dataset.form === 'category') {
       const id = String(values.get('id') || '');
@@ -1299,7 +1266,6 @@
       const existing = state.categories.find((item) => item.id === id);
       if (existing) Object.assign(existing, { name, limit });
       else state.categories.push({ id: `custom-${uid()}`, name, limit, color: COLORS[state.categories.length % COLORS.length], icon: 'bag' });
-      state.demo = false;
       saveState(); closeModal(); render(); showToast(id ? 'تم تحديث التصنيف.' : 'تمت إضافة التصنيف.');
     }
   }
@@ -1321,14 +1287,7 @@
     if (action === 'add-transaction') { openTransactionModal(); return; }
     if (action === 'upload-statement') { document.getElementById('statementFile')?.click(); return; }
     if (action === 'analyze-statement') { analyzeMappedStatement(); return; }
-    if (action === 'import-statement') {
-      if (state.demo) {
-        const body = `<div class="small-callout" style="margin-bottom:17px"><span>${icon('spark')}</span><div><strong>الخطة الحالية أرقام تجريبية</strong><p>استبدلناها بعمليات كشفك لهذا الشهر حتى ما تختلط بيانات المثال ببياناتك الفعلية.</p></div></div><div class="form-actions"><button class="button button-primary" data-confirm-statement-import>استبدال التجربة وإضافة العمليات</button><button class="button button-ghost" data-close-modal>إلغاء</button></div>`;
-        openModal(modalFrame('استخدام عمليات الكشف؟', 'سيبقى تحليل الملف كاملًا ظاهرًا هنا.', body));
-        document.querySelector('[data-confirm-statement-import]').addEventListener('click', () => { closeModal(); importStatementToLedger(true); });
-      } else importStatementToLedger();
-      return;
-    }
+    if (action === 'import-statement') { importStatementToLedger(); return; }
     if (action === 'remove-statement') { pendingStatement = null; bankAnalysis = null; statementError = ''; render(); showToast('تمت إزالة الكشف من التحليل.'); return; }
     if (action === 'edit-plan') { openPlanModal(); return; }
     if (action === 'add-bill') { openBillModal(); return; }
@@ -1372,7 +1331,7 @@
         const fallback = state.categories.find((item) => item.id !== id && item.id === 'personal') || state.categories.find((item) => item.id !== id);
         state.transactions.forEach((item) => { if (item.type === 'expense' && item.category === id) item.category = fallback?.id || ''; });
         state.categories = state.categories.filter((item) => item.id !== id);
-        state.demo = false; saveState(); render(); showToast('تم حذف التصنيف.');
+        saveState(); render(); showToast('تم حذف التصنيف.');
       }); return;
     }
     const editGoal = event.target.closest('[data-edit-goal]');
@@ -1383,7 +1342,7 @@
       confirmDelete('سيتم حذف الهدف والمدخرات المرتبطة به من صفحة الادخار. لن نحذف العمليات القديمة من السجل.', () => {
         state.goals = state.goals.filter((item) => item.id !== id);
         state.transactions.filter((item) => item.goalId === id).forEach((item) => { item.goalId = null; item.category = 'ادخار عام'; });
-        state.demo = false; saveState(); render(); showToast('تم حذف الهدف.');
+        saveState(); render(); showToast('تم حذف الهدف.');
       }); return;
     }
     const saveGoal = event.target.closest('[data-save-goal]');
@@ -1434,5 +1393,4 @@
 
   hydrateIcons();
   render();
-  if (savedProfileName === null) editProfileName(true);
 })();
