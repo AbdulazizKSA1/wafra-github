@@ -122,6 +122,19 @@
     };
   }
 
+  function billTypeFromIcon(glyph) {
+    return ({ homeBill: 'سكن', wifi: 'إنترنت', phone: 'جوال', gift: 'تحويل شهري', calendar: 'اشتراك' })[glyph] || 'التزام آخر';
+  }
+
+  function billIconForType(type) {
+    const value = String(type || '');
+    if (/(سكن|إيجار|ايجار)/i.test(value)) return 'homeBill';
+    if (/(إنترنت|انترنت|شبكة)/i.test(value)) return 'wifi';
+    if (/(جوال|هاتف)/i.test(value)) return 'phone';
+    if (/(تحويل|حوالة)/i.test(value)) return 'gift';
+    return 'calendar';
+  }
+
   function makeEmptyState(previous = {}) {
     return {
       demo: false,
@@ -153,6 +166,7 @@
         })),
         bills: Array.isArray(parsed.bills) ? parsed.bills.map((bill) => ({
           ...bill,
+          type: bill.type || billTypeFromIcon(bill.icon),
           paidMonths: Array.isArray(bill.paidMonths) ? bill.paidMonths : (bill.paid && parsed.month ? [parsed.month] : [])
         })) : [],
         goals: Array.isArray(parsed.goals) ? parsed.goals : [],
@@ -377,7 +391,8 @@
 
   function billMarkup(bill, withTools = true) {
     const paid = billPaid(bill);
-    return `<div class="bill-row"><span class="bill-icon">${icon(bill.icon || 'calendar')}</span><div class="bill-main"><strong>${esc(bill.name)}</strong><span>${billDueText(bill)}</span></div><div class="bill-tail"><span class="bill-amount" dir="ltr">${money(bill.amount)}</span><span class="bill-status ${paid ? 'paid' : ''}">${paid ? 'مدفوع' : 'مستحق'}</span>${withTools ? `<div class="transaction-tools"><button class="bill-toggle" data-toggle-bill="${esc(bill.id)}">${paid ? 'إلغاء السداد' : 'تحديد كمدفوع'}</button><button class="button-icon" data-edit-bill="${esc(bill.id)}" aria-label="تعديل ${esc(bill.name)}">${icon('edit')}</button><button class="button-icon" data-delete-bill="${esc(bill.id)}" aria-label="حذف ${esc(bill.name)}">${icon('trash')}</button></div>` : ''}</div></div>`;
+    const type = bill.type || billTypeFromIcon(bill.icon);
+    return `<div class="bill-row"><span class="bill-icon">${icon(bill.icon || 'calendar')}</span><div class="bill-main"><strong>${esc(bill.name)}</strong><span>${esc(type)} · ${billDueText(bill)}</span></div><div class="bill-tail"><span class="bill-amount" dir="ltr">${money(bill.amount)}</span><span class="bill-status ${paid ? 'paid' : ''}">${paid ? 'مدفوع' : 'مستحق'}</span>${withTools ? `<div class="transaction-tools bill-tools"><button class="bill-toggle" data-toggle-bill="${esc(bill.id)}">${paid ? 'إلغاء السداد' : 'تحديد كمدفوع'}</button><button class="button-icon" data-edit-bill="${esc(bill.id)}" aria-label="تعديل ${esc(bill.name)}" title="تعديل">${icon('edit')}</button><button class="button-icon" data-delete-bill="${esc(bill.id)}" aria-label="حذف ${esc(bill.name)}" title="حذف">${icon('trash')}</button></div>` : ''}</div></div>`;
   }
 
   function emptyState(title, text, glyph, action, label) {
@@ -1151,7 +1166,8 @@
 
   function openBillModal(existing = null) {
     const bill = existing || {};
-    const body = `<form data-form="bill"><input type="hidden" name="id" value="${esc(bill.id || '')}"><div class="form-grid"><div class="form-field"><label class="control-label" for="billName">اسم الالتزام</label><input class="text-control" id="billName" name="name" maxlength="50" value="${esc(bill.name || '')}" placeholder="مثال: فاتورة الجوال" required></div>${amountField('المبلغ الشهري', 'billAmount', bill.amount ?? '')}<div class="form-field"><label class="control-label" for="billDay">يوم الاستحقاق من الشهر</label><input class="text-control" id="billDay" name="dueDay" type="number" min="1" max="31" step="1" value="${esc(bill.dueDay || '')}" placeholder="1" required><span class="hint-text">اكتب رقم اليوم من 1 إلى 31.</span></div><div class="form-field"><label class="control-label" for="billIcon">نوع الالتزام</label><select class="select-control" id="billIcon" name="icon"><option value="homeBill" ${bill.icon==='homeBill'?'selected':''}>سكن</option><option value="wifi" ${bill.icon==='wifi'?'selected':''}>إنترنت</option><option value="phone" ${bill.icon==='phone'?'selected':''}>جوال</option><option value="calendar" ${bill.icon==='calendar'?'selected':''}>اشتراك</option><option value="gift" ${bill.icon==='gift'?'selected':''}>تحويل شهري</option></select></div><div class="form-field full"><span class="hint-text">المبلغ الشهري يُحجز من ميزانيتك حتى لو علّمت الفاتورة بأنها مدفوعة.</span></div><div class="form-field full form-actions"><button class="button button-primary" type="submit">${bill.id ? 'حفظ التعديلات' : 'إضافة الالتزام'}</button><button class="button button-ghost" type="button" data-close-modal>إلغاء</button></div></div></form>`;
+    const type = bill.type || billTypeFromIcon(bill.icon);
+    const body = `<form data-form="bill"><input type="hidden" name="id" value="${esc(bill.id || '')}"><div class="form-grid"><div class="form-field"><label class="control-label" for="billName">اسم الالتزام</label><input class="text-control" id="billName" name="name" maxlength="50" value="${esc(bill.name || '')}" placeholder="مثال: فاتورة الجوال" required></div>${amountField('المبلغ الشهري', 'billAmount', bill.amount ?? '')}<div class="form-field"><label class="control-label" for="billType">نوع الالتزام</label><input class="text-control" id="billType" name="type" maxlength="40" value="${esc(type)}" placeholder="مثال: سكن، إنترنت، علاج" required><span class="hint-text">اكتب نوع الالتزام بالطريقة التي تناسبك.</span></div><div class="form-field"><label class="control-label" for="billDay">يوم الاستحقاق من الشهر</label><input class="text-control" id="billDay" name="dueDay" type="number" min="1" max="31" step="1" value="${esc(bill.dueDay || '')}" placeholder="1" required><span class="hint-text">اكتب رقم اليوم من 1 إلى 31.</span></div><div class="form-field full"><span class="hint-text">المبلغ الشهري يُحجز من ميزانيتك حتى لو علّمت الفاتورة بأنها مدفوعة.</span></div><div class="form-field full form-actions"><button class="button button-primary" type="submit">${bill.id ? 'حفظ التعديلات' : 'إضافة الالتزام'}</button><button class="button button-ghost" type="button" data-close-modal>إلغاء</button></div></div></form>`;
     openModal(modalFrame(bill.id ? 'تعديل الالتزام' : 'إضافة التزام', 'سكن، فواتير، اشتراك، أو أي مبلغ يتكرر.', body));
   }
 
@@ -1230,9 +1246,11 @@
       saveState(); closeModal(); render(); showToast('تم تحديث خطة الشهر.');
     } else if (form.dataset.form === 'bill') {
       const id = String(values.get('id') || '');
+      const type = String(values.get('type') || '').trim();
+      const existing = state.bills.find((item) => item.id === id);
       const bill = {
-        id: id || uid(), name: String(values.get('name') || '').trim(), amount: number('billAmount'),
-        dueDay: Math.min(31, Math.max(1, number('dueDay'))), icon: String(values.get('icon') || 'calendar'), paidMonths: id ? (state.bills.find((item) => item.id === id)?.paidMonths || []) : []
+        id: id || uid(), name: String(values.get('name') || '').trim(), type, amount: number('billAmount'),
+        dueDay: Math.min(31, Math.max(1, number('dueDay'))), icon: billIconForType(type), paidMonths: existing?.paidMonths || []
       };
       const existingIndex = state.bills.findIndex((item) => item.id === id);
       if (existingIndex >= 0) state.bills[existingIndex] = bill; else state.bills.push(bill);

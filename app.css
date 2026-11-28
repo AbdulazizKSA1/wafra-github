@@ -957,3 +957,24 @@ body { font-size: 15px; letter-spacing: -.01em; }
 .transaction-tools .button-icon:hover svg {
   color: #e2ffed;
 }
+
+.bill-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.bill-tools .button-icon { width: 34px; height: 34px; min-height: 34px; }
+.bill-tools .bill-toggle {
+  min-height: 32px;
+  padding: 0 9px;
+  border: 1px solid #416b52;
+  border-radius: 9px;
+  color: #a9e3be;
+  background: #263b30;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+}
+.bill-tools .bill-toggle:hover { background: #335642; }
