@@ -930,3 +930,30 @@ body { font-size: 15px; letter-spacing: -.01em; }
   .stat-card { min-height: 112px; padding: 14px; }
   .mobile-nav { background: rgba(25,27,29,.98); }
 }
+
+.goal-tools .button-icon,
+.budget-category-tools .button-icon,
+.transaction-tools .button-icon {
+  color: #9be0b5;
+  background: #294536;
+  border: 1px solid #416b52;
+  opacity: 1;
+}
+.goal-tools .button-icon svg,
+.budget-category-tools .button-icon svg,
+.transaction-tools .button-icon svg {
+  color: #9be0b5;
+  stroke: currentColor;
+}
+.goal-tools .button-icon:hover,
+.budget-category-tools .button-icon:hover,
+.transaction-tools .button-icon:hover {
+  color: #e2ffed;
+  background: #35724f;
+  border-color: #69b986;
+}
+.goal-tools .button-icon:hover svg,
+.budget-category-tools .button-icon:hover svg,
+.transaction-tools .button-icon:hover svg {
+  color: #e2ffed;
+}
