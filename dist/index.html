@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123d3a">
+  <meta name="description" content="ميزانيتك أوضح، وقراراتك أهدأ. أداة عربية بسيطة لتخطيط الدخل والمصروفات والالتزامات والادخار.">
+  <title>وِفرة — ميزانيتك أوضح</title>
+  <link rel="stylesheet" href="./app.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="القائمة الرئيسية">
+      <a class="brand" href="#overview" data-nav="overview" aria-label="وِفرة، الصفحة الرئيسية">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 18.2c4.1-1.1 7.1-4.2 8.3-9.1 4.9 1.2 8 4.2 9.1 8.3-1.2 4.9-4.2 8-9.1 9.1-1.1-4.9-4.2-8-8.3-8.3Z"/><path d="M10 22c2.7-2.7 5.2-5.2 9.6-8.1"/></svg></span>
+        <span><strong>وِفرة</strong><small>مساحة أهدأ لفلوسك</small></span>
+      </a>
+
+      <div class="side-caption">مساحتك المالية</div>
+      <nav class="side-nav" id="sideNav">
+        <button class="nav-link active" data-nav="overview"><span class="nav-icon" data-icon="home"></span><span>نظرة عامة</span></button>
+        <button class="nav-link" data-nav="budget"><span class="nav-icon" data-icon="wallet"></span><span>خطة الشهر</span></button>
+        <button class="nav-link" data-nav="transactions"><span class="nav-icon" data-icon="receipt"></span><span>سجل العمليات</span></button>
+        <button class="nav-link" data-nav="analysis"><span class="nav-icon" data-icon="chart"></span><span>التحليل الشهري</span></button>
+        <button class="nav-link" data-nav="bills"><span class="nav-icon" data-icon="calendar"></span><span>الالتزامات</span></button>
+        <button class="nav-link" data-nav="goals"><span class="nav-icon" data-icon="target"></span><span>أهداف الادخار</span></button>
+      </nav>
+
+      <div class="side-bottom">
+        <div class="calm-card">
+          <span class="calm-icon" data-icon="spark"></span>
+          <div><strong>خطوة صغيرة تكفي</strong><p>تسجيل مصروف واحد اليوم يساعدك تشوف الصورة أوضح.</p></div>
+          <span class="calm-decoration" aria-hidden="true"></span>
+        </div>
+        <button class="nav-link settings-link" data-nav="settings"><span class="nav-icon" data-icon="settings"></span><span>الإعدادات والبيانات</span></button>
+        <div class="privacy-note"><span data-icon="lock"></span><span>بياناتك محفوظة على هذا الجهاز</span></div>
+      </div>
+    </aside>
+
+    <div class="main-column">
+      <header class="topbar">
+        <div class="mobile-brand brand">
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 18.2c4.1-1.1 7.1-4.2 8.3-9.1 4.9 1.2 8 4.2 9.1 8.3-1.2 4.9-4.2 8-9.1 9.1-1.1-4.9-4.2-8-8.3-8.3Z"/><path d="M10 22c2.7-2.7 5.2-5.2 9.6-8.1"/></svg></span>
+          <span><strong>وِفرة</strong><small>مساحة أهدأ لفلوسك</small></span>
+        </div>
+        <div class="topbar-meta">
+          <div class="today-chip"><span class="today-dot"></span><span id="todayLabel">ميزانية هذا الشهر</span></div>
+          <span class="topbar-divider"></span>
+          <button class="profile-chip" data-nav="settings" aria-label="فتح الإعدادات"><span class="avatar">م</span><span class="profile-name">مساحتي</span><span class="profile-chevron" data-icon="chevron"></span></button>
+        </div>
+      </header>
+
+      <main class="page-wrap" id="mainContent" tabindex="-1"></main>
+      <div class="mobile-nav" id="mobileNav" aria-label="التنقل"></div>
+      <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+      <div class="modal-root" id="modalRoot"></div>
+    </div>
+  </div>
+</body>
+</html>
