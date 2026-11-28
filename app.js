@@ -399,10 +399,10 @@
       </section>
       <section class="content-grid equal">
         <article class="panel">
-          <div class="panel-head"><div><h2>حدود الصرف الشهرية</h2><p>قارن كل بند بمصروفاته الحالية</p></div><button class="button button-ghost button-small" data-action="edit-plan">${icon('edit')} تعديل الخطة</button></div>
+          <div class="panel-head"><div><h2>حدود الصرف الشهرية</h2><p>أضف أو عدّل التصنيفات وحدودها</p></div><div class="header-actions"><button class="button button-ghost button-small" data-action="add-category">${icon('plus')} تصنيف جديد</button><button class="button button-ghost button-small" data-action="edit-plan">${icon('edit')} تعديل الخطة</button></div></div>
           ${state.categories.length ? `<div class="budget-list">${state.categories.map((category) => {
             const spent = categorySpent(category.id); const limit = Number(category.limit || 0); const remain = limit - spent; const pct = limit ? Math.min(100, Math.round(spent / limit * 100)) : 0;
-            return `<div class="budget-item"><div class="budget-title"><i class="category-color" style="--category-color:${esc(category.color)}"></i><div><strong>${esc(category.name)}</strong><span>حد شهري ${money(limit)}</span></div></div><div class="budget-progress"><div class="budget-progress-line"><span>المصروف</span><strong>${money(spent)}</strong></div><div class="progress-track"><div class="progress-fill" style="--progress:${pct}%;--category-color:${esc(category.color)}"></div></div><div class="budget-progress-line"><span>${pct}% من الحد</span><span>${limit ? '' : 'أضف مبلغًا للحد'}</span></div></div><div class="budget-remain ${remain < 0 ? 'over' : ''}"><strong>${money(Math.abs(remain))}</strong>${remain < 0 ? 'زيادة عن الحد' : 'متبقي'}</div></div>`;
+            return `<div class="budget-item"><div class="budget-title"><i class="category-color" style="--category-color:${esc(category.color)}"></i><div><strong>${esc(category.name)}</strong><span>حد شهري ${money(limit)}</span></div><div class="budget-category-tools"><button class="button-icon" data-edit-category="${esc(category.id)}" aria-label="تعديل تصنيف ${esc(category.name)}">${icon('edit')}</button><button class="button-icon" data-delete-category="${esc(category.id)}" aria-label="حذف تصنيف ${esc(category.name)}">${icon('trash')}</button></div></div><div class="budget-progress"><div class="budget-progress-line"><span>المصروف</span><strong>${money(spent)}</strong></div><div class="progress-track"><div class="progress-fill" style="--progress:${pct}%;--category-color:${esc(category.color)}"></div></div><div class="budget-progress-line"><span>${pct}% من الحد</span><span>${limit ? '' : 'أضف مبلغًا للحد'}</span></div></div><div class="budget-remain ${remain < 0 ? 'over' : ''}"><strong>${money(Math.abs(remain))}</strong>${remain < 0 ? 'زيادة عن الحد' : 'متبقي'}</div></div>`;
           }).join('')}</div>` : emptyState('ما عندك بنود صرف', 'أضف حدودًا للبنود من تعديل الخطة.', 'wallet', 'edit-plan', 'تعديل الخطة')}
           <div class="small-callout" style="margin-top:17px"><span>${icon('spark')}</span><div><strong>${overshoot ? 'توزيعك أعلى من المتاح' : 'عندك مساحة احتياطية'}</strong><p>${overshoot ? `خفف الحدود بمجموع ${money(Math.abs(buffer))} أو عدّل الدخل المتوقع والادخار.` : `${money(buffer)} غير موزعة على البنود. اتركها للطوارئ أو أضفها لبند مهم.`}</p></div></div>
         </article>
@@ -477,16 +477,15 @@
     const saved = goalSaved(goal);
     const target = Number(goal.target || 0);
     const pct = target ? Math.min(100, Math.round(saved / target * 100)) : 0;
-    return `<article class="goal-card"><div class="goal-top"><div class="goal-heading"><span class="goal-icon">${icon(goal.icon || 'target')}</span><div><strong>${esc(goal.name)}</strong><span>هدف ادخار</span></div></div><span class="goal-percent">${pct}%</span></div><div class="goal-progress"><div class="goal-money"><strong>${money(saved)}</strong><span>من ${money(target)}</span></div><div class="progress-track"><div class="progress-fill" style="--progress:${pct}%;--category-color:${esc(goal.color || COLORS[0])}"></div></div></div><div class="goal-actions"><p>${saved >= target && target ? 'وصلت لهدفك، مبروك!' : `باقي ${money(Math.max(0,target-saved))}`}</p><button data-save-goal="${esc(goal.id)}">${icon('plus')} أضف ادخارًا</button></div></article>`;
+    return `<article class="goal-card"><div class="goal-top"><div class="goal-heading"><span class="goal-icon">${icon(goal.icon || 'target')}</span><div><strong>${esc(goal.name)}</strong><span>هدف ادخار</span></div></div><div class="goal-tools"><span class="goal-percent">${pct}%</span><button class="button-icon" data-edit-goal="${esc(goal.id)}" aria-label="تعديل ${esc(goal.name)}">${icon('edit')}</button><button class="button-icon" data-delete-goal="${esc(goal.id)}" aria-label="حذف ${esc(goal.name)}">${icon('trash')}</button></div></div><div class="goal-progress"><div class="goal-money"><strong>${money(saved)}</strong><span>من ${money(target)}</span></div><div class="progress-track"><div class="progress-fill" style="--progress:${pct}%;--category-color:${esc(goal.color || COLORS[0])}"></div></div></div><div class="goal-actions"><p>${saved >= target && target ? 'وصلت لهدفك، مبروك!' : `باقي ${money(Math.max(0,target-saved))}`}</p><button data-save-goal="${esc(goal.id)}">${icon('plus')} أضف ادخارًا</button></div></article>`;
   }
 
   function renderSettings() {
     const actual = sumType('income');
-    const profile = PERSONAS[state.profile] || PERSONAS.student;
     return `<section class="settings-grid">
-      <article class="settings-card"><h2>خل الخطة تشبه وضعك</h2><p>اختيارك يغير النصائح اللي تظهر لك، وتقدر تعدله بأي وقت.</p><div class="settings-row"><div><strong>وضعك الحالي</strong><span>لتخصيص التلميحات المالية</span></div><select class="select-control" id="profileSelect" aria-label="اختر وضعك"><option value="student" ${state.profile==='student'?'selected':''}>طالب أو طالبة</option><option value="expat" ${state.profile==='expat'?'selected':''}>مغترب أو مغتربة</option><option value="tight" ${state.profile==='tight'?'selected':''}>ميزانية محدودة</option></select></div><div class="settings-row"><div><strong>الدخل المخطط</strong><span>${money(actual)} مسجل في العمليات</span></div><strong dir="ltr">${money(state.plannedIncome)}</strong></div><div class="settings-row"><div><strong>هدف الادخار الشهري</strong><span>عدّل المبالغ وحدود الصرف سوا</span></div><strong dir="ltr">${money(state.savingsTarget)}</strong></div><button class="button button-soft button-small" data-action="edit-plan">${icon('edit')} تعديل الخطة الشهرية</button></article>
+      <article class="settings-card"><h2>ملخص خطتك</h2><p>نظرة سريعة على الأرقام الأساسية قبل البدء في الشهر.</p><div class="settings-row"><div><strong>الدخل المخطط</strong><span>${money(actual)} مسجل في العمليات</span></div><strong dir="ltr">${money(state.plannedIncome)}</strong></div><div class="settings-row"><div><strong>هدف الادخار الشهري</strong><span>الحجز النقدي الذي خططت له</span></div><strong dir="ltr">${money(state.savingsTarget)}</strong></div><div class="settings-row"><div><strong>التصنيفات المتاحة</strong><span>تقدر تعدلها أو تضيف تصنيفات جديدة</span></div><strong dir="ltr">${state.categories.length}</strong></div><button class="button button-soft button-small" data-action="edit-plan">${icon('edit')} تعديل الخطة الشهرية</button></article>
       <article class="settings-card"><h2>بياناتك ونسختك</h2><p>ما فيه حساب مطلوب. بيانات ميزانيتك محفوظة داخل المتصفح على هذا الجهاز.</p><div class="privacy-banner"><span>${icon('lock')}</span><div><strong>البيانات تبقى عندك</strong><p>لا تُرسل عملياتك المالية إلى خادم. إذا حذفت بيانات المتصفح، حمّل كشفك للاحتفاظ بنسخة.</p></div></div><div class="data-actions" style="margin-top:15px"><button class="button button-ghost button-small" data-action="export-csv">${icon('download')} تنزيل كشف العمليات</button><button class="button button-ghost button-small" data-action="export-backup">${icon('download')} نسخة كاملة</button></div></article>
-      <article class="settings-card"><h2>فكرة تناسبك</h2><p>${esc(profile.label)}</p><ul class="helper-list"><li>${icon('spark')}${esc(profile.tip)}</li><li>${icon('check')}ابدأ بتسجيل الأشياء الكبيرة والمتكررة، وبعدها أضف التفاصيل اللي تحتاجها.</li><li>${icon('check')}الأرقام التجريبية للتوضيح فقط؛ امسحها قبل استخدام خطتك الفعلية.</li></ul></article>
+      <article class="settings-card"><h2>نصائح مفيدة</h2><p>قواعد بسيطة تساعدك تحافظ على ميزانيتك.</p><ul class="helper-list"><li>${icon('spark')}ادخر أولًا، ثم اصرف الباقي وفقًا لخطتك.</li><li>${icon('check')}كل مبلغ غير مخطط له هو فرصة طوارئ، مو دعوة للصرف.</li><li>${icon('check')}راجع مصروفاتك أسبوعيًا ولا تنتظر نهاية الشهر.</li><li>${icon('check')}إذا كررت العملية، حضّر لها الالتزام أو بندًا ثابتًا.</li><li>${icon('check')}هدف الادخار يكون صغيرًا وواضحًا أولًا، ثم يكبر مع الاستقرار.</li></ul></article>
       <article class="settings-card"><h2>ابدأ من جديد</h2><p>امسح بيانات العرض أو خطتك الحالية وابدأ بإدخال بياناتك. هذا الإجراء يحذف معلومات هذا المتصفح فقط.</p><button class="button button-danger button-small" data-action="clear-data">${icon('trash')} مسح البيانات والبدء من جديد</button></article>
     </section>`;
   }
@@ -555,12 +554,12 @@
     const warning = statementError ? `<div class="statement-error" role="status">${icon('spark')}<span>${esc(statementError)}</span></div>` : '';
     const noData = !s.income && !s.expenses && !s.bills && !s.savings;
     return `<section class="view-intro analysis-intro"><div><h2>افهم أرقامك قبل ما تقرر</h2><p>نحسب النسب من بياناتك المسجلة، ونوضح تحت كل اقتراح الأرقام والمعادلة اللي اعتمدنا عليها.</p></div><span class="intro-icon">${icon('chart')}</span></section>
-      <section class="analysis-upload panel"><div class="upload-illustration">${icon('upload')}</div><div class="upload-copy"><h2>حلّل كشف حسابك</h2><p>ارفع كشفًا بصيغة CSV أو Excel أو OFX أو QFX أو QIF. قراءة الملف تتم داخل متصفحك ولا يُرسل إلى خادم.</p><span class="upload-caption">PDF غير مدعوم حاليًا؛ صدّر الكشف من تطبيق البنك بصيغة CSV أو Excel.</span></div><input id="statementFile" type="file" accept=".csv,.tsv,.txt,.xlsx,.ofx,.qfx,.qif,.pdf,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/pdf" hidden><button class="button button-primary" data-action="upload-statement">${icon('upload')} اختيار كشف</button></section>
+      <section class="analysis-upload panel"><div class="upload-illustration">${icon('upload')}</div><div class="upload-copy"><h2>حلّل كشف حسابك</h2><p>ارفع كشفًا بصيغة CSV أو Excel أو OFX أو QFX أو QIF. قراءة الملف تتم داخل متصفحك ولا يُرسل إلى خادم.</p><span class="upload-caption">PDF غير مدعوم حاليًا؛ صدّر الكشف بصيغة CSV أو Excel. التصنيف اقتراح آلي وقد لا يكون دقيقًا 100%.</span></div><input id="statementFile" type="file" accept=".csv,.tsv,.txt,.xlsx,.ofx,.qfx,.qif,.pdf,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/pdf" hidden><button class="button button-primary" data-action="upload-statement">${icon('upload')} اختيار كشف</button></section>
       ${warning}${bankPanel}
       <section class="analysis-section-head"><div><p class="eyebrow">${esc(monthName())}</p><h2>ملخص ميزانيتك</h2><p>مبني على العمليات والالتزامات التي أضفتها في وِفرة.</p></div><button class="panel-action" data-action="add-transaction">${icon('plus')} سجّل عملية</button></section>
       ${noData ? `<div class="small-callout analysis-empty"><span>${icon('spark')}</span><div><strong>أضف بياناتك عشان يبدأ التحليل</strong><p>سجّل دخلك ومصروفاتك والتزاماتك، أو ارفع كشف الحساب أعلاه. لن نخمن أرقامًا غير موجودة.</p></div></div>` : `<section class="analysis-stat-grid">${analysisStat('الدخل المحسوب', s.income, s.actualIncome >= s.income ? 'من الدخل المسجل' : `مخطط ${rawMoney(s.income)} ر.س · مسجل ${rawMoney(s.actualIncome)} ر.س`)}${analysisStat('المصروفات', s.expenses, `${monthTransactions().filter((item)=>item.type==='expense').length} عمليات مصروف`)}${analysisStat('الالتزامات', s.bills, `${state.bills.length} بنود شهرية`)}${analysisStat('الادخار', s.savings, `${savingPercent.toFixed(1)}% من الدخل`)}${analysisStat('المتاح بعد المسجل', s.remaining, 'بعد المصروفات والالتزامات والادخار')}</section>`}
       <section class="content-grid analysis-content-grid"><div class="panel"><div class="panel-head"><div><h2>اقتراحات تناسبك</h2><p>كل اقتراح مرتبط مباشرة بأرقام خطتك.</p></div><span class="sample-note">${esc(PERSONAS[state.profile]?.label || PERSONAS.student.label)}</span></div><div class="insight-list">${monthlyInsights().join('')}</div></div>
-      <div class="stack"><article class="panel"><div class="panel-head"><div><h2>طريقة الحساب</h2><p>نستخدم مبالغك المسجلة في هذا الشهر.</p></div><span class="stat-icon tone-green">${icon('file')}</span></div><div class="formula-list"><div><strong>الدخل المحسوب</strong><p>الأعلى بين الدخل المسجل والدخل الشهري المخطط.</p><code dir="ltr">max(${rawMoney(s.actualIncome)}, ${rawMoney(state.plannedIncome)}) = ${rawMoney(s.income)} ر.س</code></div><div><strong>المتاح بعد المسجل</strong><p>نطرح المصروفات والالتزامات والادخار المسجل.</p><code dir="ltr">${rawMoney(s.income)} − ${rawMoney(s.expenses)} − ${rawMoney(s.bills)} − ${rawMoney(s.savings)} = ${s.remaining < 0 ? '−' : ''}${rawMoney(Math.abs(s.remaining))} ر.س</code></div><div><strong>نسبة الادخار</strong><p>الادخار المسجل مقسومًا على الدخل المحسوب.</p><code dir="ltr">${rawMoney(s.savings)} ÷ ${rawMoney(s.income)} × 100 = ${savingPercent.toFixed(1)}%</code></div></div></article><article class="privacy-banner"><span>${icon('shield')}</span><div><strong>ملف كشف الحساب يبقى على جهازك</strong><p>ما نخزن الملف الخام. إذا أضفت عملياته إلى السجل، تُحفظ تفاصيل العمليات في متصفحك فقط.</p></div></article></div></section>`;
+      <div class="stack"><article class="panel"><div class="panel-head"><div><h2>نقاط مفيدة هذا الشهر</h2><p>مؤشرات عملية تساعدك تقرر أين تركّز.</p></div><span class="stat-icon tone-green">${icon('spark')}</span></div><div class="formula-list"><div><strong>أعلى تصنيف صرف</strong><p>${(() => { const top = state.categories.map((category) => ({ name: category.name, spent: categorySpent(category.id) })).sort((a, b) => b.spent - a.spent)[0]; return top && top.spent ? `${esc(top.name)} هو أعلى تصنيف مسجل حاليًا.` : 'لا توجد مصروفات مسجلة تصنفها هذه المؤشرات بعد.'; })()}</p></div><div><strong>الادخار المتحقق</strong><p>${savingPercent > 0 ? `حققت ${savingPercent.toFixed(1)}% من دخلك كادخار هذا الشهر.` : 'لم تسجل ادخارًا هذا الشهر؛ ابدأ بمبلغ صغير يمكنك الالتزام به.'}</p></div><div><strong>المتاح بعد الالتزامات</strong><p>${s.remaining >= 0 ? `تبقى لك ${money(s.remaining)} بعد المصروفات والادخار والالتزامات.` : `الخصومات والالتزامات تجاوزت دخلك بـ ${money(Math.abs(s.remaining))}.`}</p></div></div></article><article class="privacy-banner"><span>${icon('shield')}</span><div><strong>ملف كشف الحساب يبقى على جهازك</strong><p>ما نخزن الملف الخام. تصنيفات الكشف اقتراحية وقد لا تكون دقيقة 100%.</p></div></article></div></section>`;
   }
 
   function analysisStat(label, value, note) {
@@ -582,9 +581,8 @@
     const columns = pendingStatement.headers;
     return `<article class="panel statement-map-panel"><div class="panel-head"><div><h2>تأكيد أعمدة الكشف</h2><p>اختر العمود الصحيح لكل معلومة؛ بعض البنوك تستخدم أسماء مختلفة.</p></div><span class="stat-icon tone-blue">${icon('file')}</span></div>
       <div class="file-chip">${icon('file')}<span>${esc(pendingStatement.filename)}</span><small>${rawMoney(pendingStatement.dataRows.length)} صف</small></div>
-      <div class="form-grid mapping-grid">${mappingField('عمود التاريخ', 'mapDate', map.date)}${mappingField('عمود وصف العملية', 'mapDescription', map.description)}${mappingField('عمود المبلغ', 'mapAmount', map.amount, true)}${mappingField('عمود المبلغ المدين / المسحوب', 'mapDebit', map.debit, true)}${mappingField('عمود المبلغ الدائن / المودع', 'mapCredit', map.credit, true)}${mappingField('عمود نوع العملية', 'mapType', map.type, true)}
+      <div class="form-grid mapping-grid">${mappingField('عمود تاريخ العملية', 'mapDate', map.date)}${mappingField('عمود وصف أو تفاصيل العملية', 'mapDescription', map.description)}${mappingField('عمود المبلغ المدين / المسحوب', 'mapDebit', map.debit, true)}${mappingField('عمود المبلغ الدائن / المودع', 'mapCredit', map.credit, true)}${mappingField('عمود المبلغ — إن لم يوجد عمودا مدين ودائن', 'mapAmount', map.amount, true)}
         <div class="form-field"><label class="control-label" for="dateOrder">ترتيب التاريخ</label><select id="dateOrder" name="dateOrder" class="select-control"><option value="dmy" ${map.dateOrder==='dmy'?'selected':''}>يوم / شهر / سنة</option><option value="mdy" ${map.dateOrder==='mdy'?'selected':''}>شهر / يوم / سنة</option></select><span class="hint-text">اختره إذا كان التاريخ مثل 05/06/2026؛ الافتراضي يوم / شهر.</span></div>
-        <div class="form-field full"><label class="control-label" for="positiveFlow">إذا كان الكشف فيه عمود مبلغ واحد بلا إشارة أو نوع عملية</label><select id="positiveFlow" name="positiveFlow" class="select-control"><option value="" ${!map.positiveFlow?'selected':''}>اختر معنى المبلغ الموجب</option><option value="expense" ${map.positiveFlow==='expense'?'selected':''}>المبلغ الموجب يعني مصروفًا</option><option value="income" ${map.positiveFlow==='income'?'selected':''}>المبلغ الموجب يعني دخلًا</option></select><span class="hint-text">إذا كان الكشف يستخدم قيمًا موجبة وسالبة أو عمودي مدين ودائن، سنعتمد عليهما بدل هذا الاختيار.</span></div>
       </div><div class="statement-preview"><span>${icon('shield')}</span><p>سنقرأ التاريخ والوصف والمبلغ ونوع العملية فقط. لا نعرض رقم الحساب أو بقية أعمدة الكشف.</p></div><div class="form-actions"><button class="button button-primary" data-action="analyze-statement">${icon('chart')} حلّل الكشف</button><button class="button button-ghost" data-action="remove-statement">إزالة الملف</button></div>
       <p class="privacy-caption">${icon('lock')} لا نحفظ الملف نفسه ولا نرسله خارج جهازك.</p></article>`;
   }
@@ -705,14 +703,16 @@
 
   function guessCategory(title) {
     const value = String(title || '').toLowerCase();
+    const customMatch = state.categories.find((category) => category.name && value.includes(category.name.toLowerCase()));
+    if (customMatch) return customMatch.id;
     const rules = [
-      ['food', /(grocery|grocer|supermarket|market|restaurant|cafe|coffee|food|مطعم|بقال|تموين|مقاضي|سوبرماركت|كوفي|قهوة|مخبز|حلويات)/i],
+      ['food', /(grocery|grocer|supermarket|market|restaurant|cafe|coffee|food|donut|dunkin|tamimi|danube|mada|مطعم|بقال|تموين|مقاضي|سوبرماركت|كوفي|قهوة|مخبز|حلويات|دونات|تميمي|الدانوب|كارفور)/i],
       ['transport', /(uber|careem|taxi|fuel|petrol|gas station|transport|parking|بنزين|وقود|محطة|أوبر|كريم|تاكسي|مواقف|نقل)/i],
       ['study', /(university|college|tuition|book|stationery|course|education|جامعة|كلية|رسوم|كتاب|مراجع|قرطاسية|دورة|تعليم|اختبار)/i],
-      ['fun', /(cinema|movie|theatre|entertainment|game|streaming|سينما|ترفيه|ألعاب|ألعاب|منصة)/i],
-      ['personal', /(pharmacy|clinic|hospital|medical|clothing|beauty|salon|صيدلية|عيادة|مستشفى|دواء|ملابس|عناية|صالون)/i]
+      ['fun', /(cinema|movie|theatre|entertainment|game|streaming|apple music|spotify|سينما|ترفيه|ألعاب|منصة)/i],
+      ['personal', /(pharmacy|clinic|hospital|medical|clothing|beauty|salon|treatment|علاج|pharmacy|صيدلية|عيادة|مستشفى|دواء|ملابس|عناية|صالون|طبيب)/i]
     ];
-    return rules.find(([, pattern]) => pattern.test(value))?.[0] || 'personal';
+    return rules.find(([, pattern]) => pattern.test(value))?.[0] || state.categories.find((category) => category.id === 'personal')?.id || state.categories[0]?.id || '';
   }
 
   function parseTypeText(value) {
@@ -737,11 +737,11 @@
 
   function initialMapping(headers) {
     return {
-      date: findHeader(headers, /(^|\b)(date|transaction date|posting date|posted date|value date)(\b|$)|تاريخ|التاريخ/i),
-      description: findHeader(headers, /description|details|memo|payee|merchant|particulars|narrative|البيان|الوصف|تفاصيل|المستفيد|العملية/i),
-      amount: findHeader(headers, /(^|\b)(amount|transaction amount|value|total)(\b|$)|المبلغ|قيمة العملية/i),
-      debit: findHeader(headers, /debit|withdrawal|withdrawn|debit amount|مدين|خصم|سحب/i),
-      credit: findHeader(headers, /credit|deposit|deposited|credit amount|دائن|إيداع|ايداع/i),
+      date: findHeader(headers, /(^|\b)(date|transaction date|posting date|posted date|value date)(\b|$)|تاريخ العملية|تاريخ العملية|تاريخ/i),
+      description: findHeader(headers, /transaction description|description|details|memo|payee|merchant|particulars|narrative|تفاصيل العملية|وصف العملية|البيان|الوصف|تفاصيل|المستفيد|العملية/i),
+      amount: findHeader(headers, /(^|\b)(amount|transaction amount|value|total)(\b|$)|المبلغ|قيمة العملية|المبلغ المحاسب/i),
+      debit: findHeader(headers, /debit|withdrawal|withdrawn|debit amount|المبلغ المدين|عمود المدين|مدين|خصم|سحب/i),
+      credit: findHeader(headers, /credit|deposit|deposited|credit amount|المبلغ الدائن|عمود الدائن|دائن|إيداع|ايداع/i),
       type: findHeader(headers, /transaction type|type|dr\s*\/\s*cr|نوع العملية|نوع الحركة/i),
       positiveFlow: '', dateOrder: 'dmy'
     };
@@ -1016,8 +1016,8 @@
     const get = (name) => Number(document.getElementById(name)?.value ?? -1);
     pendingStatement.mapping = {
       date: get('mapDate'), description: get('mapDescription'), amount: get('mapAmount'),
-      debit: get('mapDebit'), credit: get('mapCredit'), type: get('mapType'),
-      positiveFlow: document.getElementById('positiveFlow')?.value || '', dateOrder: document.getElementById('dateOrder')?.value || 'dmy'
+      debit: get('mapDebit'), credit: get('mapCredit'), type: -1,
+      positiveFlow: 'expense', dateOrder: document.getElementById('dateOrder')?.value || 'dmy'
     };
   }
 
@@ -1155,9 +1155,16 @@
     openModal(modalFrame(bill.id ? 'تعديل الالتزام' : 'إضافة التزام', 'سكن، فواتير، اشتراك، أو أي مبلغ يتكرر.', body));
   }
 
-  function openGoalModal() {
-    const body = `<form data-form="goal"><div class="form-grid"><div class="form-field full"><label class="control-label" for="goalName">اسم الهدف</label><input class="text-control" id="goalName" name="name" maxlength="50" placeholder="مثال: صندوق طوارئ" required></div>${amountField('المبلغ المستهدف', 'goalTarget')}<div class="form-field">${amountField('المبلغ المدخر حاليًا', 'baseSaved', 0, false)}<span class="hint-text">إذا بدأت تجمع قبل استخدام الموقع، اكتبه هنا.</span></div><div class="form-field full form-actions"><button class="button button-primary" type="submit">إنشاء الهدف</button><button class="button button-ghost" type="button" data-close-modal>إلغاء</button></div></div></form>`;
-    openModal(modalFrame('هدف ادخار جديد', 'خل الاسم والمبلغ واضحين عشان تتابع تقدمك.', body));
+  function openGoalModal(existing = null) {
+    const goal = existing || {};
+    const body = `<form data-form="goal"><input type="hidden" name="id" value="${esc(goal.id || '')}"><div class="form-grid"><div class="form-field full"><label class="control-label" for="goalName">اسم الهدف</label><input class="text-control" id="goalName" name="name" maxlength="50" value="${esc(goal.name || '')}" placeholder="مثال: صندوق طوارئ" required></div>${amountField('المبلغ المستهدف', 'goalTarget', goal.target ?? '')}<div class="form-field">${amountField('المبلغ المدخر حاليًا', 'baseSaved', goal.baseSaved ?? 0, false)}<span class="hint-text">إذا بدأت تجمع قبل استخدام الموقع، اكتبه هنا.</span></div><div class="form-field full form-actions"><button class="button button-primary" type="submit">${goal.id ? 'حفظ التعديلات' : 'إنشاء الهدف'}</button><button class="button button-ghost" type="button" data-close-modal>إلغاء</button></div></div></form>`;
+    openModal(modalFrame(goal.id ? 'تعديل هدف الادخار' : 'هدف ادخار جديد', 'خل الاسم والمبلغ واضحين عشان تتابع تقدمك.', body));
+  }
+
+  function openCategoryModal(existing = null) {
+    const category = existing || {};
+    const body = `<form data-form="category"><input type="hidden" name="id" value="${esc(category.id || '')}"><div class="form-grid"><div class="form-field"><label class="control-label" for="categoryName">اسم التصنيف</label><input class="text-control" id="categoryName" name="name" maxlength="40" value="${esc(category.name || '')}" placeholder="مثال: علاج أو سفر" required></div>${amountField('الحد الشهري', 'categoryLimit', category.limit ?? 0)}<div class="form-field full form-actions"><button class="button button-primary" type="submit">${category.id ? 'حفظ التصنيف' : 'إضافة التصنيف'}</button><button class="button button-ghost" type="button" data-close-modal>إلغاء</button></div></div></form>`;
+    openModal(modalFrame(category.id ? 'تعديل التصنيف' : 'تصنيف صرف جديد', 'يمكنك تغير اسمه وحده بأي وقت.', body));
   }
 
   function confirmDelete(message, onConfirm) {
@@ -1232,9 +1239,21 @@
       state.demo = false;
       saveState(); closeModal(); render(); showToast(id ? 'تم تحديث الالتزام.' : 'تمت إضافة الالتزام.');
     } else if (form.dataset.form === 'goal') {
-      const goal = { id: uid(), name: String(values.get('name') || '').trim(), target: number('goalTarget'), baseSaved: number('baseSaved'), icon: 'target', color: COLORS[state.goals.length % COLORS.length] };
-      state.goals.push(goal); state.demo = false;
-      saveState(); closeModal(); render(); showToast('تم إنشاء هدفك الجديد.');
+      const id = String(values.get('id') || '');
+      const goal = { id: id || uid(), name: String(values.get('name') || '').trim(), target: number('goalTarget'), baseSaved: number('baseSaved'), icon: 'target', color: id ? (state.goals.find((item) => item.id === id)?.color || COLORS[state.goals.length % COLORS.length]) : COLORS[state.goals.length % COLORS.length] };
+      const index = state.goals.findIndex((item) => item.id === id);
+      if (index >= 0) state.goals[index] = goal; else state.goals.push(goal);
+      state.demo = false;
+      saveState(); closeModal(); render(); showToast(id ? 'تم تحديث هدف الادخار.' : 'تم إنشاء هدفك الجديد.');
+    } else if (form.dataset.form === 'category') {
+      const id = String(values.get('id') || '');
+      const name = String(values.get('name') || '').trim();
+      const limit = number('categoryLimit');
+      const existing = state.categories.find((item) => item.id === id);
+      if (existing) Object.assign(existing, { name, limit });
+      else state.categories.push({ id: `custom-${uid()}`, name, limit, color: COLORS[state.categories.length % COLORS.length], icon: 'bag' });
+      state.demo = false;
+      saveState(); closeModal(); render(); showToast(id ? 'تم تحديث التصنيف.' : 'تمت إضافة التصنيف.');
     }
   }
 
@@ -1259,6 +1278,7 @@
     if (action === 'edit-plan') { openPlanModal(); return; }
     if (action === 'add-bill') { openBillModal(); return; }
     if (action === 'add-goal') { openGoalModal(); return; }
+    if (action === 'add-category') { openCategoryModal(); return; }
     if (action === 'export-csv') { exportTransactions(); return; }
     if (action === 'export-backup') { exportBackup(); return; }
     if (action === 'clear-data') {
@@ -1285,6 +1305,31 @@
     if (deleteBill) {
       const id = deleteBill.dataset.deleteBill;
       confirmDelete('سيُحذف الالتزام من خطتك، ولن يُخصم مبلغه من المتاح بعدها.', () => { state.bills = state.bills.filter((item) => item.id !== id); saveState(); render(); showToast('تم حذف الالتزام.'); }); return;
+    }
+    const editCategory = event.target.closest('[data-edit-category]');
+    if (editCategory) { const category = state.categories.find((item) => item.id === editCategory.dataset.editCategory); if (category) openCategoryModal(category); return; }
+    const deleteCategory = event.target.closest('[data-delete-category]');
+    if (deleteCategory) {
+      const id = deleteCategory.dataset.deleteCategory;
+      if (state.categories.length <= 1) { showToast('لا يمكن حذف آخر تصنيف؛ أضف تصنيفًا آخر أولًا.'); return; }
+      const category = state.categories.find((item) => item.id === id);
+      confirmDelete(`سيتم حذف تصنيف «${category?.name || ''}» وإرجاع عملياته إلى تصنيف شخصي.`, () => {
+        const fallback = state.categories.find((item) => item.id !== id && item.id === 'personal') || state.categories.find((item) => item.id !== id);
+        state.transactions.forEach((item) => { if (item.type === 'expense' && item.category === id) item.category = fallback?.id || ''; });
+        state.categories = state.categories.filter((item) => item.id !== id);
+        state.demo = false; saveState(); render(); showToast('تم حذف التصنيف.');
+      }); return;
+    }
+    const editGoal = event.target.closest('[data-edit-goal]');
+    if (editGoal) { const goal = state.goals.find((item) => item.id === editGoal.dataset.editGoal); if (goal) openGoalModal(goal); return; }
+    const deleteGoal = event.target.closest('[data-delete-goal]');
+    if (deleteGoal) {
+      const id = deleteGoal.dataset.deleteGoal;
+      confirmDelete('سيتم حذف الهدف والمدخرات المرتبطة به من صفحة الادخار. لن نحذف العمليات القديمة من السجل.', () => {
+        state.goals = state.goals.filter((item) => item.id !== id);
+        state.transactions.filter((item) => item.goalId === id).forEach((item) => { item.goalId = null; item.category = 'ادخار عام'; });
+        state.demo = false; saveState(); render(); showToast('تم حذف الهدف.');
+      }); return;
     }
     const saveGoal = event.target.closest('[data-save-goal]');
     if (saveGoal) { const goal = state.goals.find((item) => item.id === saveGoal.dataset.saveGoal); if (goal) openTransactionModal(null, { type: 'saving', goalId: goal.id, title: `تحويل إلى ${goal.name}` }); return; }

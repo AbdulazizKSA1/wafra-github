@@ -288,6 +288,8 @@ h1, h2, h3, p { margin-top: 0; }
 .goal-actions p { margin: 0; color: #91a097; font-size: 12px; }
 .goal-actions button { border: 0; padding: 4px 0; color: #34816e; background: none; cursor: pointer; font-size: 13px; font-weight: 700; }
 .goal-actions button:hover { color: #175d52; }
+.goal-tools { display: flex; align-items: center; gap: 5px; }
+.budget-category-tools { display: flex; gap: 4px; margin-inline-start: 4px; }
 
 .settings-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 15px; }
 .settings-card { padding: 19px; background: #fff; border: 1px solid var(--line); border-radius: 16px; }
