@@ -353,24 +353,13 @@
       values.push({ day, amount });
     }
     const max = Math.max(1, ...values.map((item) => item.amount));
-    const chartWidth = 520;
-    const left = 25;
-    const usable = chartWidth - 50;
-    const gap = usable / values.length;
     const bars = values.map((item, index) => {
       const h = item.amount ? Math.max(4, (item.amount / max) * 91) : 3;
-      const x = left + gap * index + gap * .25;
-      const y = 125 - h;
-      const width = Math.min(29, gap * .5);
       const date = formatDate(dateKey(item.day, state.month));
-      const label = `${date} · ${rawMoney(item.amount)} ر.س`;
-      const tooltipWidth = Math.max(88, label.length * 6 + 16);
-      const tooltipX = Math.max(2, Math.min(chartWidth - tooltipWidth - 2, x + width / 2 - tooltipWidth / 2));
-      const tooltipY = Math.max(2, y - 28);
-      return `<g class="chart-bar-group" tabindex="0" role="img" aria-label="مصروفات ${esc(date)}: ${rawMoney(item.amount)} ريال سعودي"><title>${label}</title><rect class="chart-bar ${index === values.length - 1 ? 'active' : ''}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${width.toFixed(1)}" height="${h.toFixed(1)}" rx="5"/><g class="chart-tooltip" aria-hidden="true"><rect x="${tooltipX.toFixed(1)}" y="${tooltipY.toFixed(1)}" width="${tooltipWidth.toFixed(1)}" height="24" rx="5"/><text x="${(tooltipX + tooltipWidth / 2).toFixed(1)}" y="${(tooltipY + 16).toFixed(1)}" text-anchor="middle">${esc(label)}</text></g><text x="${(x + width / 2).toFixed(1)}" y="151" text-anchor="middle">${item.day}</text></g>`;
+      return `<button class="chart-bar-group" type="button" data-chart-bar aria-pressed="false" style="--bar-height:${h.toFixed(1)}px" aria-label="مصروفات ${esc(date)}: ${rawMoney(item.amount)} ريال سعودي"><span class="chart-tooltip" aria-hidden="true"><span>${esc(date)}</span><strong>${rawMoney(item.amount)} ر.س</strong></span><span class="chart-bar ${index === values.length - 1 ? 'active' : ''}" aria-hidden="true"></span><span class="chart-day" aria-hidden="true">${item.day}</span></button>`;
     }).join('');
     const expenseTotal = values.reduce((sum, item) => sum + item.amount, 0);
-    return `<div class="chart-summary"><strong>${rawMoney(expenseTotal)} ر.س</strong><span>خلال ${values.length} أيام</span></div><svg class="chart-bars" viewBox="0 0 520 163" preserveAspectRatio="none" role="group" aria-label="مخطط المصروفات خلال الأيام الأخيرة"><line class="chart-gridline" x1="0" x2="520" y1="34" y2="34"/><line class="chart-gridline" x1="0" x2="520" y1="69" y2="69"/><line class="chart-gridline" x1="0" x2="520" y1="104" y2="104"/>${bars}</svg><div class="chart-legend"><span class="legend-dot"></span><span>المصروفات اليومية</span><span>•</span><span>الأرقام بالأيام</span></div>`;
+    return `<div class="chart-summary"><strong>${rawMoney(expenseTotal)} ر.س</strong><span>خلال ${values.length} أيام</span></div><div class="chart-bars" style="grid-template-columns:repeat(${values.length}, minmax(0, 1fr))" role="group" aria-label="مخطط المصروفات خلال الأيام الأخيرة">${bars}</div><div class="chart-legend"><span class="legend-dot"></span><span>المصروفات اليومية</span><span>•</span><span>الأرقام بالأيام</span></div>`;
   }
 
   function categoryRow(category) {
@@ -403,7 +392,7 @@
         : item.category || 'دخل';
     const glyph = kind === 'income' ? 'arrowDown' : kind === 'saving' ? 'target' : state.categories.find((entry) => entry.id === item.category)?.icon || 'bag';
     const sign = kind === 'income' ? '+' : '−';
-    return `<div class="ledger-row"><div class="ledger-operation"><span class="transaction-icon">${icon(glyph)}</span><div class="transaction-main"><strong>${esc(item.title)}</strong><span>${esc(category)}</span></div><div class="transaction-tools"><button class="button-icon" data-edit-transaction="${esc(item.id)}" aria-label="تعديل ${esc(item.title)}" title="تعديل">${icon('edit')}</button><button class="button-icon" data-delete-transaction="${esc(item.id)}" aria-label="حذف ${esc(item.title)}" title="حذف">${icon('trash')}</button></div></div><span class="ledger-date" dir="ltr">${formatDate(item.date)}</span><span class="ledger-type">${kind === 'income' ? 'دخل' : kind === 'saving' ? 'تحويل للادخار' : 'مصروف'}</span><span class="transaction-amount ${kind}" dir="ltr">${sign}${money(item.amount)}</span></div>`;
+    return `<div class="ledger-row"><div class="ledger-operation"><span class="transaction-icon">${icon(glyph)}</span><div class="transaction-main"><strong>${esc(item.title)}</strong><span>${esc(category)}</span></div></div><span class="ledger-date" dir="ltr">${formatDate(item.date)}</span><span class="ledger-type">${kind === 'income' ? 'دخل' : kind === 'saving' ? 'تحويل للادخار' : 'مصروف'}</span><span class="transaction-amount ${kind}" dir="ltr">${sign}${money(item.amount)}</span><div class="transaction-tools"><button class="button-icon" data-edit-transaction="${esc(item.id)}" aria-label="تعديل ${esc(item.title)}" title="تعديل">${icon('edit')}</button><button class="button-icon" data-delete-transaction="${esc(item.id)}" aria-label="حذف ${esc(item.title)}" title="حذف">${icon('trash')}</button></div></div>`;
   }
 
   function billMarkup(bill, withTools = true) {
@@ -430,7 +419,7 @@
         ${budgetKpi('ميزانية المصروفات', assigned, overshoot ? `تجاوزت المتاح المخطط بـ ${money(Math.abs(buffer))}` : `احتياطي مرن ${money(buffer)}`)}
       </section>
       <section class="content-grid equal">
-        <article class="panel">
+        <article class="panel budget-panel">
           <div class="panel-head"><div><h2>حدود الصرف الشهرية</h2><p>أضف أو عدّل التصنيفات وحدودها</p></div><div class="header-actions"><button class="button button-ghost button-small" data-action="add-category">${icon('plus')} تصنيف جديد</button><button class="button button-ghost button-small" data-action="edit-plan">${icon('edit')} تعديل الخطة</button></div></div>
           ${state.categories.length ? `<div class="budget-list">${state.categories.map((category) => {
             const spent = categorySpent(category.id); const limit = Number(category.limit || 0); const remain = limit - spent; const pct = limit ? Math.min(100, Math.round(spent / limit * 100)) : 0;
@@ -479,7 +468,7 @@
     return `<section class="section-strip"><span>صافي الحركة المسجلة خلال الشهر</span><strong dir="ltr">${sum < 0 ? '−' : '+'}${money(Math.abs(sum))}</strong></section>
       <section class="panel"><div class="panel-head"><div><h2>كل العمليات</h2><p>${rawMoney(all.length)} عملية في ${esc(monthName())}</p></div><button class="button button-ghost button-small" data-action="export-csv">${icon('download')} تنزيل كشف</button></div>
         <div class="filters"><div class="search-field">${icon('search')}<input id="ledgerSearch" type="search" placeholder="ابحث عن عملية" value="${esc(ledgerSearch)}" aria-label="ابحث في العمليات"></div>${buttons.map(([id, label]) => `<button class="filter-pill ${ledgerFilter === id ? 'active' : ''}" data-filter="${id}">${label}</button>`).join('')}</div>
-        ${filtered.length ? `<div class="ledger-head"><span>العملية</span><span>التاريخ</span><span>النوع</span><span>المبلغ</span></div><div>${filtered.map(ledgerRowMarkup).join('')}</div>` : emptyState(ledgerSearch ? 'ما لقينا نتيجة' : 'ما فيه عمليات بهذا النوع', ledgerSearch ? 'جرّب كلمة ثانية أو امسح البحث.' : 'أضف عملية أو غيّر نوع العرض.', 'receipt', ledgerSearch ? '' : 'add-transaction', 'إضافة عملية')}
+        ${filtered.length ? `<div class="ledger-head"><span>العملية</span><span>التاريخ</span><span>النوع</span><span>المبلغ</span><span aria-hidden="true"></span></div><div>${filtered.map(ledgerRowMarkup).join('')}</div>` : emptyState(ledgerSearch ? 'ما لقينا نتيجة' : 'ما فيه عمليات بهذا النوع', ledgerSearch ? 'جرّب كلمة ثانية أو امسح البحث.' : 'أضف عملية أو غيّر نوع العرض.', 'receipt', ledgerSearch ? '' : 'add-transaction', 'إضافة عملية')}
       </section>`;
   }
 
@@ -1293,6 +1282,13 @@
   }
 
   document.addEventListener('click', (event) => {
+    const chartBar = event.target.closest('[data-chart-bar]');
+    if (chartBar) {
+      const selected = chartBar.getAttribute('aria-pressed') === 'true';
+      document.querySelectorAll('[data-chart-bar]').forEach((bar) => bar.setAttribute('aria-pressed', 'false'));
+      chartBar.setAttribute('aria-pressed', String(!selected));
+      return;
+    }
     const nav = event.target.closest('[data-nav]');
     if (nav) { event.preventDefault(); setView(nav.dataset.nav); return; }
     const close = event.target.closest('[data-close-modal]');
