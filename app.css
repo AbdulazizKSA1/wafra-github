@@ -1069,8 +1069,23 @@ body { font-size: 15px; letter-spacing: -.01em; }
 .button-icon[data-delete-transaction]:hover,
 .button-icon[data-delete-bill]:hover { background: #683b39; border-color: #c16b62; }
 
+.usage-consent { display: flex; align-items: flex-start; gap: 10px; color: var(--ink-soft); font-size: 13px; font-weight: 600; line-height: 1.6; cursor: pointer; }
+.usage-consent input { width: 18px; height: 18px; margin: 2px 0 0; flex: 0 0 auto; accent-color: #287c58; }
+.usage-consent-note, .owner-status { margin: 12px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.owner-page { max-width: 100%; }
+.owner-auth-card { max-width: 520px; }
+.owner-auth-form { display: grid; gap: 10px; margin-top: 16px; }
+.owner-auth-form + .owner-auth-form { padding-top: 16px; border-top: 1px solid var(--line); }
+.owner-auth-form .text-control { width: 100%; }
+.owner-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
+.owner-metrics .stat-card { min-height: 100px; }
+.owner-metrics .stat-value { margin-top: 10px; }
+
 @media (max-width: 680px) {
   .ledger-head { display: none; }
+  .owner-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .owner-page .page-header { align-items: flex-start; }
+  .owner-page .header-actions { flex-wrap: wrap; }
   .ledger-row {
     grid-template-columns: minmax(0,1fr) auto auto 70px;
     gap: 7px 10px;

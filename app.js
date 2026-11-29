@@ -3,6 +3,12 @@
 
   const STORAGE_KEY = 'wafra-budget-v1';
   const PROFILE_STORAGE_KEY = 'wafra-profile-name-v1';
+  const USAGE_CONSENT_STORAGE_KEY = 'wafra-usage-consent-v1';
+  const ANONYMOUS_TOKEN_STORAGE_KEY = 'wafra-anonymous-usage-token-v1';
+  const INCOME_SETUP_STORAGE_KEY = 'wafra-income-setup-v1';
+  const SUPABASE_URL = 'https://nwgwxsewlzsksxtmezpe.supabase.co';
+  const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_MUWahSrR_MRDMVf1cbgYbA_6Dn1nk14';
+  const OWNER_EMAIL = 'Abdulazizkfupm25@gmail.com';
   const MAX_PROFILE_NAME_LENGTH = 40;
   const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   const COLORS = ['#62a58b', '#78b9cf', '#efab77', '#a49bdd', '#e48e7d', '#7daa60'];
@@ -158,10 +164,30 @@
     }
   }
 
+  function readStoredFlag(key) {
+    try { return localStorage.getItem(key) === 'true'; }
+    catch { return false; }
+  }
+
+  function loadIncomeSetupRecorded() {
+    try {
+      const saved = localStorage.getItem(INCOME_SETUP_STORAGE_KEY);
+      if (saved !== null) return saved === 'true';
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      const hadSavedIncome = Number.isFinite(parsed?.plannedIncome) && parsed.plannedIncome > 0;
+      if (hadSavedIncome) localStorage.setItem(INCOME_SETUP_STORAGE_KEY, 'true');
+      return hadSavedIncome;
+    } catch {
+      return false;
+    }
+  }
+
   let state = safeLoad();
   const savedProfileName = loadProfileName();
   let profileName = normalizeProfileName(savedProfileName);
   let incomeSetupComplete = hasSavedPlannedIncome();
+  let incomeSetupRecorded = loadIncomeSetupRecorded();
+  let analyticsConsent = readStoredFlag(USAGE_CONSENT_STORAGE_KEY);
   let currentView = 'overview';
   let ledgerFilter = 'all';
   let ledgerSearch = '';
@@ -169,10 +195,161 @@
   let bankAnalysis = null;
   let statementError = '';
   let toastTimeout;
+  let ownerClient = null;
+  let usageClient = null;
+  let authUser = null;
+  let ownerMetrics = null;
+  let ownerMetricsLoading = false;
+  let ownerMetricsError = '';
+  let ownerLoginMessage = '';
+
+  function isOwner() {
+    return String(authUser?.email || '').trim().toLowerCase() === OWNER_EMAIL.toLowerCase();
+  }
+
+  function createAnonymousUuid() {
+    if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+    if (!globalThis.crypto?.getRandomValues) throw new Error('Secure random numbers are unavailable.');
+    const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+
+  function getAnonymousUsageToken() {
+    let token = localStorage.getItem(ANONYMOUS_TOKEN_STORAGE_KEY);
+    if (!token) {
+      token = createAnonymousUuid();
+      localStorage.setItem(ANONYMOUS_TOKEN_STORAGE_KEY, token);
+    }
+    return token;
+  }
+
+  async function trackUsageEvent(eventType) {
+    if (!analyticsConsent || !usageClient) return;
+    try {
+      const token = getAnonymousUsageToken();
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+      if (!analyticsConsent) return;
+      const anonymousToken = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+      const { error } = await usageClient.from('usage_events').upsert(
+        { anonymous_token: anonymousToken, event_type: eventType },
+        { onConflict: 'anonymous_token,event_type', ignoreDuplicates: true }
+      );
+      if (error) console.warn('تعذر تسجيل حدث استخدام إجمالي.', error.message);
+    } catch (error) {
+      console.warn('تعذر تسجيل حدث استخدام إجمالي.', error?.message || 'Unknown error');
+    }
+  }
+
+  function markIncomeSetupRecorded() {
+    incomeSetupRecorded = true;
+    try { localStorage.setItem(INCOME_SETUP_STORAGE_KEY, 'true'); }
+    catch { console.warn('تعذر حفظ حالة إعداد الدخل على هذا الجهاز.'); }
+  }
+
+  function setAnalyticsConsent(enabled) {
+    try {
+      localStorage.setItem(USAGE_CONSENT_STORAGE_KEY, String(enabled));
+      analyticsConsent = enabled;
+      render();
+      showToast(enabled ? 'تم تفعيل مشاركة إحصاءات الاستخدام المجهولة.' : 'تم إيقاف مشاركة إحصاءات الاستخدام.');
+    } catch {
+      showToast('تعذر حفظ تفضيل الخصوصية على هذا الجهاز.');
+      render();
+    }
+  }
+
+  function ownerLoginMarkup() {
+    const setupMessage = ownerLoginMessage
+      ? `<p class="owner-status" role="status">${esc(ownerLoginMessage)}</p>`
+      : '<p class="owner-status">الدخول مخصص لمالك التطبيق. تسجيل الدخول لا يتيح عرض البيانات إلا للحساب المعتمد في قاعدة البيانات.</p>';
+    return `<section class="owner-page"><div class="page-header"><div><p class="eyebrow">مساحة خاصة</p><h1>دخول المالك</h1><p class="page-subtitle">لوحة الاستخدام خاصة ولا تظهر في قائمة الزوار.</p></div></div><article class="settings-card owner-auth-card"><h2>تسجيل الدخول</h2><p>استخدم بريد المالك المعتمد للدخول برابط آمن أو بكلمة المرور إذا كانت مفعّلة.</p>${setupMessage}<form data-form="owner-login-magic" class="owner-auth-form"><label class="control-label" for="ownerMagicEmail">البريد الإلكتروني</label><input class="text-control" id="ownerMagicEmail" name="email" type="email" autocomplete="email" value="${esc(OWNER_EMAIL)}" required><button class="button button-primary" type="submit">إرسال رابط الدخول</button></form><form data-form="owner-login-password" class="owner-auth-form"><label class="control-label" for="ownerPassword">كلمة المرور</label><input class="text-control" id="ownerPassword" name="password" type="password" autocomplete="current-password" required><button class="button button-ghost" type="submit">دخول بكلمة المرور</button></form></article></section>`;
+  }
+
+  function renderOwnerDashboard() {
+    if (!isOwner()) return ownerLoginMarkup();
+    if (!ownerClient) {
+      return `<section class="owner-page"><div class="page-header"><div><p class="eyebrow">مساحة خاصة</p><h1>إحصاءات الاستخدام</h1></div></div><article class="settings-card"><p class="owner-status">تعذر تحميل مكتبة الدخول. تأكد من الاتصال ثم أعد تحميل الصفحة.</p></article></section>`;
+    }
+    if (!ownerMetrics && !ownerMetricsLoading && !ownerMetricsError) loadOwnerMetrics();
+    const metrics = ownerMetrics;
+    const metricCards = metrics
+      ? [
+          ['ملفات الأسماء المحفوظة', metrics.named_profiles],
+          ['إعدادات الدخل المسجلة', metrics.income_setups],
+          ['مستخدمون مجهّلون', metrics.unique_users],
+          ['خلال آخر 24 ساعة', metrics.daily_users],
+          ['خلال آخر 7 أيام', metrics.weekly_users],
+          ['خلال آخر 30 يومًا', metrics.monthly_users]
+        ].map(([label, value]) => `<article class="stat-card"><span class="stat-label">${label}</span><div class="stat-value" dir="ltr">${Number(value || 0).toLocaleString('en-US')}</div></article>`).join('')
+      : '';
+    const status = ownerMetricsError
+      ? `<p class="owner-status" role="status">${esc(ownerMetricsError)}</p>`
+      : ownerMetricsLoading ? '<p class="owner-status" role="status">جارٍ تحميل الإحصاءات المجمّعة…</p>' : '';
+    return `<section class="owner-page"><div class="page-header"><div><p class="eyebrow">مساحة خاصة</p><h1>إحصاءات الاستخدام</h1><p class="page-subtitle">أرقام مجمّعة فقط؛ لا تُعرض أسماء أو مبالغ أو عمليات أو معرّفات.</p></div><div class="header-actions"><button class="button button-ghost" data-action="owner-refresh">تحديث</button><button class="button button-ghost" data-action="owner-logout">تسجيل الخروج</button></div></div>${status}${metrics ? `<section class="owner-metrics">${metricCards}</section><p class="owner-status">تُحتسب الأجهزة بمُعرّف عشوائي مجزّأ، ويُحتسب كل جهاز مرة واحدة لكل نوع حدث.</p>` : ''}</section>`;
+  }
+
+  async function loadOwnerMetrics() {
+    if (!ownerClient || !isOwner() || ownerMetricsLoading) return;
+    ownerMetricsLoading = true;
+    render();
+    try {
+      const { data, error } = await ownerClient.rpc('get_usage_metrics');
+      if (error) throw error;
+      ownerMetrics = Array.isArray(data) ? data[0] : data;
+      if (!ownerMetrics) throw new Error('Empty aggregate response.');
+      ownerMetricsError = '';
+    } catch (error) {
+      ownerMetricsError = 'تعذر تحميل الإحصاءات. تأكد من تنفيذ ترحيل قاعدة البيانات وإعداد صلاحيات المالك في Supabase.';
+      console.warn('تعذر تحميل إحصاءات المالك.', error?.message || 'Unknown error');
+    } finally {
+      ownerMetricsLoading = false;
+      render();
+    }
+  }
+
+  function initializeSupabase() {
+    if (!window.supabase?.createClient) return;
+    ownerClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
+    usageClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+    });
+    ownerClient.auth.onAuthStateChange((_event, session) => {
+      queueMicrotask(() => {
+        authUser = session?.user || null;
+        ownerMetrics = null;
+        ownerMetricsError = '';
+        if (isOwner()) {
+          currentView = 'owner';
+          ownerLoginMessage = '';
+        } else if (currentView === 'owner' && authUser) {
+          ownerLoginMessage = 'هذا الحساب غير مصرح له بعرض لوحة الاستخدام.';
+        }
+        render();
+      });
+    });
+    ownerClient.auth.getSession().then(({ data, error }) => {
+      if (error) throw error;
+      authUser = data.session?.user || null;
+      if (window.location.hash === '#owner') currentView = 'owner';
+      render();
+    }).catch((error) => {
+      console.warn('تعذر التحقق من جلسة المالك.', error?.message || 'Unknown error');
+    });
+  }
 
   function saveState() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-    catch { showToast('تعذر الحفظ على هذا الجهاز، جرّب مساحة تخزين متاحة.'); }
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      return true;
+    } catch {
+      showToast('تعذر الحفظ على هذا الجهاز، جرّب مساحة تخزين متاحة.');
+      return false;
+    }
   }
 
   function editProfileName() {
@@ -251,9 +428,26 @@
     document.querySelector('.profile-chip .avatar').textContent = profileName ? [...profileName][0] : 'و';
     const main = document.getElementById('mainContent');
     const renderers = { overview: renderOverview, budget: renderBudget, transactions: renderTransactions, analysis: renderAnalysis, bills: renderBills, goals: renderGoals, settings: renderSettings };
-    main.innerHTML = `${pageHeader()}${(renderers[currentView] || renderOverview)()}`;
+    main.innerHTML = currentView === 'owner'
+      ? renderOwnerDashboard()
+      : `${pageHeader()}${(renderers[currentView] || renderOverview)()}`;
+    renderOwnerNavigation();
     document.querySelectorAll('[data-nav]').forEach((element) => element.classList.toggle('active', element.dataset.nav === currentView));
     renderMobileNav();
+  }
+
+  function renderOwnerNavigation() {
+    const sideNav = document.getElementById('sideNav');
+    let ownerLink = sideNav.querySelector('[data-nav="owner"]');
+    if (isOwner() && !ownerLink) {
+      ownerLink = document.createElement('button');
+      ownerLink.className = 'nav-link';
+      ownerLink.dataset.nav = 'owner';
+      ownerLink.innerHTML = `<span class="nav-icon">${icon('chart')}</span><span>إحصاءات المالك</span>`;
+      sideNav.appendChild(ownerLink);
+    } else if (!isOwner() && ownerLink) {
+      ownerLink.remove();
+    }
   }
 
   function renderMobileNav() {
@@ -266,6 +460,7 @@
       ['bills', 'الالتزامات', 'calendar'],
       ['goals', 'الادخار', 'target']
     ];
+    if (isOwner()) pages.push(['owner', 'إحصاءات المالك', 'chart']);
     nav.innerHTML = pages.map(([id, title, glyph]) => `<button class="nav-link ${currentView === id ? 'active' : ''}" data-nav="${id}"><span class="nav-icon">${icon(glyph)}</span><span>${title}</span></button>`).join('');
   }
 
@@ -515,6 +710,7 @@
     return `<section class="settings-grid">
       <article class="settings-card"><h2>ملخص خطتك</h2><p>نظرة سريعة على الأرقام الأساسية قبل البدء في الشهر.</p><div class="settings-row"><div><strong>الدخل المخطط</strong><span>${money(actual)} مسجل في العمليات</span></div><strong dir="ltr">${money(state.plannedIncome)}</strong></div><div class="settings-row"><div><strong>هدف الادخار الشهري</strong><span>الحجز النقدي الذي خططت له</span></div><strong dir="ltr">${money(state.savingsTarget)}</strong></div><div class="settings-row"><div><strong>التصنيفات المتاحة</strong><span>تقدر تعدلها أو تضيف تصنيفات جديدة</span></div><strong dir="ltr">${state.categories.length}</strong></div><button class="button button-soft button-small" data-action="edit-plan">${icon('edit')} تعديل الخطة الشهرية</button></article>
       <article class="settings-card"><h2>نصائح مفيدة</h2><p>قواعد بسيطة تساعدك تحافظ على ميزانيتك.</p><ul class="helper-list"><li>${icon('spark')}ادخر أولًا، ثم اصرف الباقي وفقًا لخطتك.</li><li>${icon('check')}كل مبلغ غير مخطط له هو فرصة طوارئ، مو دعوة للصرف.</li><li>${icon('check')}راجع مصروفاتك أسبوعيًا ولا تنتظر نهاية الشهر.</li><li>${icon('check')}إذا كررت العملية، حضّر لها الالتزام أو بندًا ثابتًا.</li><li>${icon('check')}هدف الادخار يكون صغيرًا وواضحًا أولًا، ثم يكبر مع الاستقرار.</li></ul></article>
+      <article class="settings-card"><h2>خصوصية الاستخدام</h2><p>اختياري بالكامل. عند الموافقة نرسل حدثين إجماليين فقط: حفظ الاسم لأول مرة وإعداد الدخل لأول مرة. لا نرسل الاسم أو المبالغ أو العمليات، ولا نرسل بيانات قبل موافقتك.</p><label class="usage-consent"><input id="usageConsent" type="checkbox" ${analyticsConsent ? 'checked' : ''}><span>أوافق على مشاركة إحصاءات استخدام مجهولة</span></label><p class="usage-consent-note">يُحفظ معرّف عشوائي على جهازك، ويُرسل مجزّأ لمنع تكرار العد فقط.</p></article>
     </section>`;
   }
 
@@ -1100,10 +1296,70 @@
   }
 
   function setView(view) {
+    if (view === 'owner') {
+      if (!isOwner()) return;
+      currentView = view;
+      render();
+      document.getElementById('mainContent').focus({ preventScroll: true });
+      return;
+    }
     if (!pageCopy[view]) return;
     currentView = view;
     render();
     document.getElementById('mainContent').focus({ preventScroll: true });
+  }
+
+  async function handleOwnerAuth(form) {
+    if (!ownerClient) {
+      ownerLoginMessage = 'لم يتم تحميل خدمة الدخول. تحقق من الاتصال وإعدادات الموقع ثم أعد المحاولة.';
+      render();
+      return;
+    }
+    const values = new FormData(form);
+    const email = String(values.get('email') || '').trim().toLowerCase();
+    if (form.dataset.form === 'owner-login-magic' && email !== OWNER_EMAIL.toLowerCase()) {
+      ownerLoginMessage = 'استخدم بريد المالك المعتمد للدخول.';
+      render();
+      return;
+    }
+    ownerLoginMessage = 'جارٍ التحقق من طلب الدخول…';
+    render();
+    try {
+      const result = form.dataset.form === 'owner-login-magic'
+        ? await ownerClient.auth.signInWithOtp({
+            email,
+            options: {
+              emailRedirectTo: `${window.location.origin}${window.location.pathname}${window.location.search}`,
+              shouldCreateUser: false
+            }
+          })
+        : await ownerClient.auth.signInWithPassword({
+            email: OWNER_EMAIL,
+            password: String(values.get('password') || '')
+          });
+      if (result.error) throw result.error;
+      ownerLoginMessage = form.dataset.form === 'owner-login-magic'
+        ? 'إذا كان البريد مفعّلًا في Supabase، سيصلك رابط تسجيل الدخول.'
+        : 'تم إرسال طلب الدخول. جارٍ التحقق من صلاحية الحساب…';
+    } catch (error) {
+      ownerLoginMessage = 'تعذر تسجيل الدخول. تحقق من إعدادات Supabase وبيانات الدخول.';
+      console.warn('تعذر تسجيل دخول المالك.', error?.message || 'Unknown error');
+    }
+    render();
+  }
+
+  async function logoutOwner() {
+    if (!ownerClient) return;
+    const { error } = await ownerClient.auth.signOut();
+    if (error) {
+      showToast('تعذر تسجيل الخروج. حاول مرة أخرى.');
+      console.warn('تعذر تسجيل خروج المالك.', error.message);
+      return;
+    }
+    authUser = null;
+    ownerMetrics = null;
+    currentView = 'overview';
+    render();
   }
 
   function modalFrame(title, subtitle, body, wide = false) {
@@ -1243,6 +1499,7 @@
     const number = (name) => Math.max(0, Number(values.get(name) || 0));
     if (form.dataset.form === 'profile') {
       const nextName = normalizeProfileName(values.get('name'));
+      const firstSavedName = !profileName && Boolean(nextName);
       try {
         if (nextName) localStorage.setItem(PROFILE_STORAGE_KEY, nextName);
         else localStorage.removeItem(PROFILE_STORAGE_KEY);
@@ -1253,15 +1510,29 @@
       profileName = nextName;
       closeModal();
       render();
+      if (firstSavedName) void trackUsageEvent('profile_saved');
       showToast(profileName ? 'تم حفظ الاسم الظاهر.' : 'تمت إزالة الاسم الظاهر.');
     } else if (form.dataset.form === 'income-onboarding') {
+      const firstIncomeSetup = !incomeSetupRecorded;
       state.plannedIncome = number('plannedIncome');
       incomeSetupComplete = true;
-      saveState(); closeModal(); render();
+      const saved = saveState();
+      if (saved) {
+        markIncomeSetupRecorded();
+        if (firstIncomeSetup) void trackUsageEvent('income_setup');
+      }
+      closeModal(); render();
       showToast('تم حفظ دخلك الشهري على هذا الجهاز.');
     } else if (form.dataset.form === 'income') {
+      const firstIncomeSetup = !incomeSetupRecorded;
       state.plannedIncome = number('plannedIncome');
-      saveState(); closeModal(); render();
+      incomeSetupComplete = true;
+      const saved = saveState();
+      if (saved) {
+        markIncomeSetupRecorded();
+        if (firstIncomeSetup) void trackUsageEvent('income_setup');
+      }
+      closeModal(); render();
       showToast('تم تحديث الدخل الشهري.');
     } else if (form.dataset.form === 'transaction') {
       const id = values.get('id');
@@ -1280,10 +1551,17 @@
       else state.transactions.push(transaction);
       saveState(); closeModal(); render(); showToast(prior ? 'تم تحديث العملية.' : 'تم حفظ العملية.');
     } else if (form.dataset.form === 'plan') {
+      const firstIncomeSetup = !incomeSetupRecorded;
       state.plannedIncome = number('plannedIncome');
       state.savingsTarget = number('savingsTarget');
       state.categories.forEach((category) => { category.limit = number(`limit-${category.id}`); });
-      saveState(); closeModal(); render(); showToast('تم تحديث خطة الشهر.');
+      const saved = saveState();
+      if (saved) {
+        incomeSetupComplete = true;
+        markIncomeSetupRecorded();
+        if (firstIncomeSetup) void trackUsageEvent('income_setup');
+      }
+      closeModal(); render(); showToast('تم تحديث خطة الشهر.');
     } else if (form.dataset.form === 'bill') {
       const id = String(values.get('id') || '');
       const type = String(values.get('type') || '').trim();
@@ -1325,6 +1603,8 @@
     const close = event.target.closest('[data-close-modal]');
     if (close) { closeModal(); return; }
     const action = event.target.closest('[data-action]')?.dataset.action;
+    if (action === 'owner-logout') { void logoutOwner(); return; }
+    if (action === 'owner-refresh') { ownerMetrics = null; ownerMetricsError = ''; void loadOwnerMetrics(); return; }
     if (action === 'edit-profile') { editProfileName(); return; }
     if (action === 'edit-income') { openIncomeModal(); return; }
     if (action === 'skip-income') { closeModal(); showToast('تقدر تضيف دخلك الشهري من لوحة التحكم لاحقًا.'); return; }
@@ -1398,10 +1678,15 @@
     if (!form) return;
     event.preventDefault();
     if (!form.reportValidity()) return;
+    if (form.dataset.form === 'owner-login-magic' || form.dataset.form === 'owner-login-password') {
+      void handleOwnerAuth(form);
+      return;
+    }
     handleSubmit(form);
   });
 
   document.addEventListener('change', (event) => {
+    if (event.target.id === 'usageConsent') { setAnalyticsConsent(event.target.checked); return; }
     if (event.target.matches('#profileSelect')) { state.profile = event.target.value; saveState(); render(); showToast('تم تحديث التلميحات حسب وضعك.'); }
     if (event.target.matches('#transactionForm [name="type"]')) refreshTransactionType();
     if (event.target.id === 'statementFile') {
@@ -1436,6 +1721,8 @@
   }
 
   hydrateIcons();
+  if (window.location.hash === '#owner') currentView = 'owner';
+  initializeSupabase();
   render();
-  if (!incomeSetupComplete) openIncomeModal(true);
+  if (!incomeSetupComplete && currentView !== 'owner') openIncomeModal(true);
 })();
