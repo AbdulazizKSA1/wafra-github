@@ -149,9 +149,19 @@
     }
   }
 
+  function hasSavedPlannedIncome() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      return Number.isFinite(parsed?.plannedIncome) && parsed.plannedIncome >= 0;
+    } catch {
+      return false;
+    }
+  }
+
   let state = safeLoad();
   const savedProfileName = loadProfileName();
   let profileName = normalizeProfileName(savedProfileName);
+  let incomeSetupComplete = hasSavedPlannedIncome();
   let currentView = 'overview';
   let ledgerFilter = 'all';
   let ledgerSearch = '';
@@ -168,6 +178,16 @@
   function editProfileName() {
     const body = `<form data-form="profile"><div class="form-field full"><label class="control-label" for="profileNameInput">الاسم الذي تحب أن يظهر</label><input class="text-control" id="profileNameInput" name="name" maxlength="${MAX_PROFILE_NAME_LENGTH}" value="${esc(profileName)}" placeholder="اكتب اسمك أو لقبك"><span class="hint-text">اختياري، ويُحفظ على هذا الجهاز فقط. اتركه فارغًا لإزالة الاسم.</span></div><div class="form-actions"><button class="button button-primary" type="submit">حفظ الاسم</button><button class="button button-ghost" type="button" data-close-modal>إلغاء</button></div></form>`;
     openModal(modalFrame(profileName ? 'تعديل الاسم الظاهر' : 'إضافة اسمك', 'ستظهر لك تحية باسمك في لوحة التحكم.', body));
+  }
+
+  function openIncomeModal(onboarding = false) {
+    const formType = onboarding ? 'income-onboarding' : 'income';
+    const title = onboarding ? 'كم دخلك الشهري؟' : 'تعديل الدخل الشهري';
+    const subtitle = onboarding
+      ? 'اكتب المبلغ المتوقع، ونحفظه مباشرة على هذا الجهاز. تقدر تعدله لاحقًا.'
+      : 'حدّث المبلغ المتوقع متى ما احتجت.';
+    const body = `<form data-form="${formType}"><div class="form-field full">${amountField('الدخل الشهري المتوقع', 'plannedIncome', onboarding ? '' : state.plannedIncome, !onboarding)}<span class="hint-text">مثال: مكافأة الجامعة أو الراتب أو دعم ثابت. تقدر تتخطى أو تكتب 0.</span></div><div class="form-actions"><button class="button button-primary" type="submit">${onboarding ? 'حفظ الدخل' : 'حفظ التعديل'}</button>${onboarding ? '<button class="button button-ghost" type="button" data-action="skip-income">تخطي الآن</button>' : '<button class="button button-ghost" type="button" data-close-modal>إلغاء</button>'}</div></form>`;
+    openModal(modalFrame(title, subtitle, body));
   }
 
   function monthTransactions() {
@@ -219,7 +239,10 @@
     const profileAction = currentView === 'overview'
       ? `<div class="profile-prompt"><span>${icon('lock')}${profileName ? 'اسمك محفوظ على هذا الجهاز فقط.' : 'أضف اسمك لتظهر لك تحية شخصية. اسمك يبقى على هذا الجهاز فقط.'}</span><button class="button button-soft button-small" data-action="edit-profile">${profileName ? 'تعديل الاسم' : 'أضف اسمك'}</button></div>`
       : '';
-    return `<div class="page-header"><div><p class="eyebrow">مساحة أهدأ لفلوسك</p><h1>${heading}</h1><p class="page-subtitle">${subtitle}</p>${profileAction}</div><div class="header-actions"><span class="month-pill">${icon('calendar')} ${esc(monthName())}</span><button class="button button-primary" data-action="add-transaction">${icon('plus')} إضافة عملية</button></div></div>`;
+    const incomeAction = currentView === 'overview'
+      ? `<div class="profile-prompt"><span>${icon('wallet')}الدخل الشهري المتوقع: ${money(state.plannedIncome)}</span><button class="button button-soft button-small" data-action="edit-income">تعديل الدخل</button></div>`
+      : '';
+    return `<div class="page-header"><div><p class="eyebrow">مساحة أهدأ لفلوسك</p><h1>${heading}</h1><p class="page-subtitle">${subtitle}</p>${profileAction}${incomeAction}</div><div class="header-actions"><span class="month-pill">${icon('calendar')} ${esc(monthName())}</span><button class="button button-primary" data-action="add-transaction">${icon('plus')} إضافة عملية</button></div></div>`;
   }
 
   function render() {
@@ -278,7 +301,7 @@
           <h2>${positive ? 'تقدر ترتب باقي الشهر على راحتك' : 'خلنا نراجع الخطة مع بعض'}</h2>
           <div class="hero-amount" dir="ltr"><strong>${rawMoney(Math.abs(s.remaining))}</strong><span>ر.س</span></div>
           <p class="hero-foot">${positive ? heroText : `تجاوز الصرف والالتزامات المسجلة دخلك بمبلغ <strong>${money(Math.abs(s.remaining))}</strong>.`}</p>
-          <span class="hero-status">${icon(positive ? 'check' : 'sparkle')}${positive ? `حد يومي تقريبي ${money(s.daily)}` : 'راجع خطة الشهر'}</span>
+          <span class="hero-status">${icon(positive ? 'check' : 'sparkle')}${positive ? (s.income ? 'ميزانيتك ضمن المتاح' : 'أضف دخلك الشهري') : 'راجع خطة الشهر'}</span>
         </div>
         <div class="hero-side">
           <div class="hero-ring" style="--ring-progress:${s.distributed}%"><div class="hero-ring-inner"><strong>${s.distributed}%</strong><span>من الدخل موزّع</span></div></div>
@@ -295,6 +318,8 @@
         ${statCard('الالتزامات الشهرية', s.bills, 'calendarCheck', 'blue', `${state.bills.filter((bill) => !billPaid(bill)).length} بنود بانتظار السداد`)}
         ${statCard('الادخار المسجل', s.savings, 'target', 'purple', `${money(state.savingsTarget)} هدفك الشهري`, s.savings >= state.savingsTarget && state.savingsTarget ? 'positive' : '')}
       </section>
+
+      <div class="small-callout" role="note"><span>${icon('gift')}</span><div><strong>معلومة عن الصدقة</strong><p>الصدقة باب للخير والبركة؛ خصص لها مبلغًا يناسبك ضمن خطتك، فالعطاء المنتظم يترك أثرًا طيبًا.</p></div></div>
 
       <section class="content-grid">
         <div class="stack">
@@ -397,7 +422,7 @@
     return `
       <section class="view-intro"><div><h2>كل ريال له وجهة، وخطتك تظل مرنة</h2><p>ابدأ بالدخل المتوقع، احجز الالتزامات والادخار، وبعدها وزّع الباقي على مصروفاتك.</p></div><span class="intro-icon">${icon('wallet2')}</span></section>
       <section class="budget-summary">
-        ${budgetKpi('الدخل الشهري المخطط', state.plannedIncome, 'المبلغ اللي تتوقعه خلال الشهر')}
+        ${budgetKpi('الدخل الشهري المخطط', state.plannedIncome, 'المبلغ اللي تتوقعه خلال الشهر', true)}
         ${budgetKpi('التزاماتك', s.bills, `${state.bills.length} بنود متكررة`)}
         ${budgetKpi('هدف الادخار', state.savingsTarget, 'المبلغ اللي تبي تحجزه')}
         ${budgetKpi('ميزانية المصروفات', assigned, overshoot ? `تجاوزت المتاح المخطط بـ ${money(Math.abs(buffer))}` : `احتياطي مرن ${money(buffer)}`)}
@@ -424,8 +449,8 @@
       </section>`;
   }
 
-  function budgetKpi(title, value, note) {
-    return `<div class="budget-kpi"><span>${title}</span><strong>${rawMoney(value)} <small>ر.س</small></strong><span style="margin-top:3px;font-weight:500">${note}</span></div>`;
+  function budgetKpi(title, value, note, action = false) {
+    return `<div class="budget-kpi"><span>${title}</span><strong>${rawMoney(value)} <small>ر.س</small></strong><span style="margin-top:3px;font-weight:500">${note}</span>${action ? '<button class="button button-soft button-small" data-action="edit-income">تعديل الدخل</button>' : ''}</div>`;
   }
 
   function renderSplit(s, assigned, buffer) {
@@ -1096,7 +1121,15 @@
     if (event.target.classList.contains('modal-root-inner')) closeModal();
   }
 
-  function closeModal() { document.getElementById('modalRoot').innerHTML = ''; }
+  function closeModal() {
+    const root = document.getElementById('modalRoot');
+    if (!incomeSetupComplete && root.querySelector('form[data-form="income-onboarding"]')) {
+      state.plannedIncome = 0;
+      incomeSetupComplete = true;
+      saveState();
+    }
+    root.innerHTML = '';
+  }
 
   function amountField(label, name, value = '', required = true) {
     return `<div class="form-field"><label class="control-label" for="${name}">${label}</label><div class="money-input-wrap"><input class="text-control" id="${name}" name="${name}" inputmode="decimal" type="number" min="0" step="1" value="${value === '' ? '' : esc(value)}" placeholder="0" ${required ? 'required' : ''}><span>ر.س</span></div></div>`;
@@ -1221,6 +1254,15 @@
       closeModal();
       render();
       showToast(profileName ? 'تم حفظ الاسم الظاهر.' : 'تمت إزالة الاسم الظاهر.');
+    } else if (form.dataset.form === 'income-onboarding') {
+      state.plannedIncome = number('plannedIncome');
+      incomeSetupComplete = true;
+      saveState(); closeModal(); render();
+      showToast('تم حفظ دخلك الشهري على هذا الجهاز.');
+    } else if (form.dataset.form === 'income') {
+      state.plannedIncome = number('plannedIncome');
+      saveState(); closeModal(); render();
+      showToast('تم تحديث الدخل الشهري.');
     } else if (form.dataset.form === 'transaction') {
       const id = values.get('id');
       const type = values.get('type');
@@ -1284,6 +1326,8 @@
     if (close) { closeModal(); return; }
     const action = event.target.closest('[data-action]')?.dataset.action;
     if (action === 'edit-profile') { editProfileName(); return; }
+    if (action === 'edit-income') { openIncomeModal(); return; }
+    if (action === 'skip-income') { closeModal(); showToast('تقدر تضيف دخلك الشهري من لوحة التحكم لاحقًا.'); return; }
     if (action === 'add-transaction') { openTransactionModal(); return; }
     if (action === 'upload-statement') { document.getElementById('statementFile')?.click(); return; }
     if (action === 'analyze-statement') { analyzeMappedStatement(); return; }
@@ -1393,4 +1437,5 @@
 
   hydrateIcons();
   render();
+  if (!incomeSetupComplete) openIncomeModal(true);
 })();
