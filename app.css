@@ -101,6 +101,13 @@ h1, h2, h3, p { margin-top: 0; }
 .profile-prompt { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 12px; width: fit-content; max-width: 100%; padding: 8px 10px; margin-top: 12px; color: #b7c5bd; background: #202825; border: 1px solid #35443c; border-radius: 11px; font-size: 12px; }
 .profile-prompt > span { display: inline-flex; align-items: center; gap: 7px; }
 .profile-prompt svg { width: 15px; height: 15px; color: #9bd9b0; }
+.profile-onboarding { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, .8fr); align-items: center; gap: 20px; padding: 20px 22px; margin-bottom: 18px; border-color: #3c5447; background: linear-gradient(120deg, #242b28, #252729); }
+.profile-onboarding-copy .eyebrow { margin-bottom: 4px; }
+.profile-onboarding-copy h2 { margin: 0; color: var(--ink); font-size: 19px; }
+.profile-onboarding-copy p { margin: 5px 0 0; color: var(--muted); font-size: 13px; line-height: 1.65; }
+.profile-onboarding-form { display: grid; gap: 8px; }
+.profile-onboarding-form .text-control { width: 100%; }
+.profile-onboarding-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .hero-card { position: relative; overflow: hidden; min-height: 226px; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(240px, .75fr); align-items: center; gap: 22px; padding: 29px 33px; margin-bottom: 19px; color: #34372f; background: linear-gradient(115deg, #d5d1b5 0%, #e2d994 60%, #eddda0 100%); border-radius: 22px; box-shadow: 0 18px 37px rgba(88, 84, 54, .10); }
 .hero-card::before, .hero-card::after { content: ""; position: absolute; border: 1px solid rgba(213, 246, 182, .1); border-radius: 50%; pointer-events: none; }
@@ -1086,6 +1093,7 @@ body { font-size: 15px; letter-spacing: -.01em; }
   .owner-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .owner-page .page-header { align-items: flex-start; }
   .owner-page .header-actions { flex-wrap: wrap; }
+  .profile-onboarding { grid-template-columns: minmax(0, 1fr); gap: 13px; padding: 16px; }
   .ledger-row {
     grid-template-columns: minmax(0,1fr) auto auto 70px;
     gap: 7px 10px;

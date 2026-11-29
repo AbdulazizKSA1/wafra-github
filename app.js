@@ -188,6 +188,7 @@
   let incomeSetupComplete = hasSavedPlannedIncome();
   let incomeSetupRecorded = loadIncomeSetupRecorded();
   let analyticsConsent = readStoredFlag(USAGE_CONSENT_STORAGE_KEY);
+  let profilePromptSkippedThisSession = false;
   let currentView = 'overview';
   let ledgerFilter = 'all';
   let ledgerSearch = '';
@@ -490,6 +491,7 @@
     const nextBills = [...state.bills].filter((bill) => !billPaid(bill)).sort((a, b) => a.dueDay - b.dueDay).slice(0, 3);
     const incomeFoot = s.actualIncome >= s.income ? 'هذا مجموع الدخل المسجل في السجل.' : `${money(s.actualIncome)} مسجل حتى الآن من الدخل المخطط.`;
     return `
+      ${!profileName && !profilePromptSkippedThisSession ? `<section class="profile-onboarding panel" aria-labelledby="profileOnboardingTitle"><div class="profile-onboarding-copy"><p class="eyebrow">نبدأ باسمك</p><h2 id="profileOnboardingTitle">وش تحب نناديك؟</h2><p>اكتب اسمك أو لقبك عشان تظهر لك تحية شخصية. يُحفظ على هذا الجهاز فقط.</p></div><form data-form="profile-onboarding" class="profile-onboarding-form"><label class="control-label" for="onboardingProfileName">الاسم أو اللقب</label><input class="text-control" id="onboardingProfileName" name="name" maxlength="${MAX_PROFILE_NAME_LENGTH}" placeholder="اكتب اسمك" autocomplete="given-name" required><div class="profile-onboarding-actions"><button class="button button-primary" type="submit">حفظ الاسم</button><button class="button button-ghost" type="button" data-action="skip-profile-onboarding">تخطي الآن</button></div></form></section>` : ''}
       <section class="hero-card" aria-label="المبلغ المتاح">
         <div class="hero-copy">
           <div class="hero-label">${icon('sparkle')} المتبقي المتاح هذا الشهر</div>
@@ -1309,6 +1311,12 @@
     document.getElementById('mainContent').focus({ preventScroll: true });
   }
 
+  function skipProfileOnboarding() {
+    profilePromptSkippedThisSession = true;
+    render();
+    if (!incomeSetupComplete) openIncomeModal(true);
+  }
+
   async function handleOwnerAuth(form) {
     if (!ownerClient) {
       ownerLoginMessage = 'لم يتم تحميل خدمة الدخول. تحقق من الاتصال وإعدادات الموقع ثم أعد المحاولة.';
@@ -1497,9 +1505,13 @@
   function handleSubmit(form) {
     const values = new FormData(form);
     const number = (name) => Math.max(0, Number(values.get(name) || 0));
-    if (form.dataset.form === 'profile') {
+    if (form.dataset.form === 'profile' || form.dataset.form === 'profile-onboarding') {
       const nextName = normalizeProfileName(values.get('name'));
       const firstSavedName = !profileName && Boolean(nextName);
+      if (!nextName && form.dataset.form === 'profile-onboarding') {
+        showToast('اكتب اسمًا أو اختر التخطي للمتابعة.');
+        return;
+      }
       try {
         if (nextName) localStorage.setItem(PROFILE_STORAGE_KEY, nextName);
         else localStorage.removeItem(PROFILE_STORAGE_KEY);
@@ -1511,6 +1523,7 @@
       closeModal();
       render();
       if (firstSavedName) void trackUsageEvent('profile_saved');
+      if (form.dataset.form === 'profile-onboarding' && !incomeSetupComplete) openIncomeModal(true);
       showToast(profileName ? 'تم حفظ الاسم الظاهر.' : 'تمت إزالة الاسم الظاهر.');
     } else if (form.dataset.form === 'income-onboarding') {
       const firstIncomeSetup = !incomeSetupRecorded;
@@ -1605,6 +1618,7 @@
     const action = event.target.closest('[data-action]')?.dataset.action;
     if (action === 'owner-logout') { void logoutOwner(); return; }
     if (action === 'owner-refresh') { ownerMetrics = null; ownerMetricsError = ''; void loadOwnerMetrics(); return; }
+    if (action === 'skip-profile-onboarding') { skipProfileOnboarding(); return; }
     if (action === 'edit-profile') { editProfileName(); return; }
     if (action === 'edit-income') { openIncomeModal(); return; }
     if (action === 'skip-income') { closeModal(); showToast('تقدر تضيف دخلك الشهري من لوحة التحكم لاحقًا.'); return; }
@@ -1724,5 +1738,5 @@
   if (window.location.hash === '#owner') currentView = 'owner';
   initializeSupabase();
   render();
-  if (!incomeSetupComplete && currentView !== 'owner') openIncomeModal(true);
+  if (!incomeSetupComplete && currentView !== 'owner' && (profileName || profilePromptSkippedThisSession)) openIncomeModal(true);
 })();
